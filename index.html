@@ -1,0 +1,3041 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <title>EduCheck - Sistema Inteligente de Correção</title>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-firestore-compat.js"></script>
+
+    <!-- Google Fonts, Lucide Icons & Chart.js -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- OpenCV.js para Scanner OMR -->
+    <script async src="https://docs.opencv.org/4.8.0/opencv.js" onload="onOpenCvReady()" onerror="onOpenCvError()"></script>
+    
+    <style>
+        :root {
+            --brand-primary: #4CAF50; 
+            --brand-dark: #1B5E20;    
+            --brand-light: #81C784;   
+            --brand-glow: rgba(76, 175, 80, 0.3);
+            --brand-gradient: linear-gradient(135deg, #4CAF50, #2E7D32);
+            
+            --bg-main: #0a0f18;
+            --bg-card: #121926;
+            --bg-input: #1a2333;
+            --bg-hover: #1e293b;
+            --text-main: #f0f2f5;
+            --text-muted: #94a3b8;
+            --text-bright: #ffffff;
+            --border: #232d3f;
+            --border-light: #2a3650;
+            --radius-xl: 20px;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.5);
+            --sidebar-w: 270px;
+            --danger: #ef4444;
+            --danger-bg: rgba(239, 68, 68, 0.1);
+            --warning: #f59e0b;
+            --warning-bg: rgba(245, 158, 11, 0.1);
+            --info: #3b82f6;
+            --info-bg: rgba(59, 130, 246, 0.1);
+            --success: #10b981;
+            --success-bg: rgba(16, 185, 129, 0.1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-main); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--brand-primary); }
+
+        /* ============================================= */
+        /* TELA DE LOGIN                                 */
+        /* ============================================= */
+        #pagina-login {
+            min-height: 100vh;
+            background: radial-gradient(ellipse at top right, #161e2e 0%, var(--bg-main) 70%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Animated background dots */
+        #pagina-login::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--brand-glow) 0%, transparent 70%);
+            border-radius: 50%;
+            animation: floatBg 8s ease-in-out infinite;
+            pointer-events: none;
+        }
+        #pagina-login::after {
+            content: '';
+            position: absolute;
+            bottom: -30%;
+            left: -10%;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.1) 0%, transparent 70%);
+            border-radius: 50%;
+            animation: floatBg 10s ease-in-out infinite reverse;
+            pointer-events: none;
+        }
+        @keyframes floatBg {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(30px, -30px); }
+        }
+
+        .login-container {
+            width: 100%;
+            max-width: 1050px;
+            display: grid;
+            grid-template-columns: 1fr 1.1fr;
+            gap: 50px;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .login-glass {
+            background: rgba(18, 25, 38, 0.9);
+            backdrop-filter: blur(30px);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 50px 40px;
+            text-align: center;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+        }
+
+        .login-glass h2 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--text-bright);
+            margin-bottom: 8px;
+        }
+        .login-glass .login-subtitle {
+            color: var(--text-muted);
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+
+        /* Logo */
+        .logo-educheck {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .logo-educheck img { filter: drop-shadow(0 0 12px var(--brand-glow)); border-radius: 8px; }
+        .logo-educheck .logo-text {
+            font-size: 2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #4CAF50, #81C784);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .login-info-side h1 {
+            font-size: 2.4rem;
+            font-weight: 800;
+            margin-bottom: 16px;
+            background: linear-gradient(90deg, #fff, var(--brand-primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.2;
+        }
+        .login-info-side p {
+            color: var(--text-muted);
+            font-size: 1.05rem;
+            line-height: 1.7;
+            margin-bottom: 30px;
+        }
+
+        .tech-cards-login { display: grid; grid-template-columns: 1fr; gap: 14px; }
+        .tech-card-mini {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 18px 20px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            text-align: left;
+            transition: transform 0.3s ease, border-color 0.3s ease;
+        }
+        .tech-card-mini:hover { transform: translateX(5px); border-color: var(--brand-primary); }
+        .tech-card-mini .icon-box {
+            width: 44px; height: 44px;
+            background: rgba(76, 175, 80, 0.1);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .tech-card-mini .icon-box i { color: var(--brand-primary); }
+        .tech-card-mini h4 { margin: 0; font-size: 0.95rem; color: var(--text-bright); font-weight: 600; }
+        .tech-card-mini p { margin: 4px 0 0; font-size: 0.82rem; color: var(--text-muted); }
+
+        /* Inputs */
+        .input-group {
+            position: relative;
+            margin-bottom: 16px;
+        }
+        .input-group .input-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+            z-index: 2;
+            width: 18px;
+            height: 18px;
+        }
+        .btn-eye {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #94a3b8;
+            padding: 6px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s, background 0.2s;
+            z-index: 3;
+        }
+        .btn-eye:hover {
+            color: var(--brand-primary);
+            background: rgba(76, 175, 80, 0.15);
+        }
+        .btn-eye svg {
+            width: 22px;
+            height: 22px;
+        }
+        .input-tech {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 14px 18px;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .input-group .input-tech { padding-left: 46px; }
+        .input-tech:focus { border-color: var(--brand-primary); box-shadow: 0 0 0 3px var(--brand-glow); }
+        .input-tech::placeholder { color: var(--text-muted); opacity: 0.7; }
+
+        select.input-tech {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10l-5 5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            padding-right: 40px;
+            cursor: pointer;
+        }
+
+        /* Buttons */
+        .btn-tech {
+            padding: 14px 24px;
+            border-radius: var(--radius-md);
+            font-weight: 700;
+            cursor: pointer;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            text-decoration: none;
+        }
+        .btn-brand {
+            background: var(--brand-gradient);
+            color: white;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+        .btn-brand:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(76, 175, 80, 0.4); }
+        .btn-brand:active { transform: translateY(0); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--brand-primary);
+            border: 1px solid var(--brand-primary);
+        }
+        .btn-outline:hover { background: rgba(76, 175, 80, 0.1); }
+
+        .btn-ghost {
+            background: transparent;
+            color: var(--text-muted);
+            padding: 8px 14px;
+            font-size: 0.85rem;
+        }
+        .btn-ghost:hover { color: var(--brand-primary); background: rgba(76, 175, 80, 0.05); }
+
+        .btn-danger {
+            background: var(--danger-bg);
+            color: var(--danger);
+            padding: 8px 14px;
+            font-size: 0.85rem;
+        }
+        .btn-danger:hover { background: rgba(239, 68, 68, 0.2); }
+
+        .btn-sm { padding: 8px 16px; font-size: 0.85rem; }
+        .btn-full { width: 100%; }
+        .btn-icon { width: 36px; height: 36px; padding: 0; border-radius: var(--radius-sm); }
+
+        .link-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-family: inherit;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .link-btn:hover { color: var(--brand-primary); }
+        .link-btn span { color: var(--brand-primary); font-weight: 700; }
+
+        /* ============================================= */
+        /* SISTEMA LAYOUT                                */
+        /* ============================================= */
+        #sistema-layout { display: none; min-height: 100vh; }
+
+        .sidebar {
+            width: var(--sidebar-w);
+            background: var(--bg-card);
+            height: 100vh;
+            position: fixed;
+            left: 0; top: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 24px 0;
+            border-right: 1px solid var(--border);
+            z-index: 1001;
+            overflow-y: auto;
+        }
+
+        .sidebar-logo {
+            padding: 0 24px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .sidebar-logo .logo-text {
+            font-size: 1.4rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #4CAF50, #81C784);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-section-title {
+            padding: 20px 24px 8px;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            opacity: 0.6;
+        }
+
+        .nav-link {
+            padding: 12px 24px;
+            color: var(--text-muted);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+            font-size: 0.92rem;
+            cursor: pointer;
+            border-left: 3px solid transparent;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+        .nav-link:hover { color: var(--brand-primary); background: rgba(76, 175, 80, 0.05); }
+        .nav-link.active {
+            color: var(--brand-primary);
+            background: rgba(76, 175, 80, 0.08);
+            border-left-color: var(--brand-primary);
+            font-weight: 600;
+        }
+        .nav-link .nav-badge {
+            margin-left: auto;
+            background: var(--danger);
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 10px;
+            min-width: 20px;
+            text-align: center;
+        }
+
+        .sidebar-footer {
+            padding: 20px 24px;
+            border-top: 1px solid var(--border);
+            margin-top: auto;
+        }
+
+        .top-bar {
+            margin-left: var(--sidebar-w);
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            background: rgba(10, 15, 24, 0.9);
+            backdrop-filter: blur(20px);
+            position: sticky;
+            top: 0; z-index: 1000;
+        }
+        .top-bar-left { display: flex; align-items: center; gap: 16px; }
+        .top-bar-left h2 { font-size: 1.1rem; font-weight: 600; }
+        .top-bar-right { display: flex; align-items: center; gap: 12px; }
+
+        .btn-menu-mobile {
+            display: none;
+            background: none;
+            border: none;
+            color: var(--text-main);
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        .user-avatar {
+            width: 38px; height: 38px;
+            background: var(--brand-gradient);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 800;
+            font-size: 0.95rem;
+        }
+
+        .main-content {
+            margin-left: var(--sidebar-w);
+            padding: 32px;
+            max-width: 1400px;
+            flex-grow: 1;
+            min-height: calc(100vh - 70px);
+        }
+
+        /* Page Header */
+        .page-header {
+            margin-bottom: 32px;
+        }
+        .page-header h1 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+        .page-header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        /* ============================================= */
+        /* DASHBOARD STATS                               */
+        /* ============================================= */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            margin-bottom: 32px;
+        }
+        .stat-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 22px;
+            border-radius: var(--radius-lg);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease, border-color 0.3s ease;
+        }
+        .stat-box:hover { transform: translateY(-3px); border-color: var(--border-light); }
+        .stat-box .stat-icon {
+            width: 42px; height: 42px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 14px;
+        }
+        .stat-box h3 {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+        .stat-box .val {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--text-bright);
+        }
+        .stat-box .stat-change {
+            font-size: 0.78rem;
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            margin-bottom: 24px;
+            transition: border-color 0.3s ease;
+        }
+        .card:hover { border-color: var(--border-light); }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .card-header h3 {
+            font-size: 1.05rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .card-header h3 i { color: var(--brand-primary); }
+        .card-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+        /* Info Cards Dashboard */
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+        .info-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 28px;
+            border-top: 3px solid var(--brand-primary);
+            transition: transform 0.3s ease;
+        }
+        .info-card:hover { transform: translateY(-3px); }
+        .info-card .icon-wrap {
+            width: 48px; height: 48px;
+            background: rgba(76, 175, 80, 0.1);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 18px;
+        }
+        .info-card .icon-wrap i { color: var(--brand-primary); }
+        .info-card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 10px; }
+        .info-card p { color: var(--text-muted); line-height: 1.6; font-size: 0.9rem; }
+
+        /* Charts Grid */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+        }
+        .chart-card h3 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .chart-card h3 i { color: var(--brand-primary); }
+        .chart-card.full { grid-column: 1 / -1; }
+
+        /* Rankings */
+        .ranking-list { list-style: none; }
+        .ranking-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            margin-bottom: 6px;
+            transition: background 0.2s;
+        }
+        .ranking-item:hover { background: var(--bg-hover); }
+        .ranking-pos {
+            width: 30px; height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.8rem;
+            flex-shrink: 0;
+        }
+        .ranking-pos.gold { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+        .ranking-pos.silver { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }
+        .ranking-pos.bronze { background: rgba(180, 83, 9, 0.2); color: #d97706; }
+        .ranking-pos.normal { background: var(--bg-input); color: var(--text-muted); }
+        .ranking-info { flex: 1; }
+        .ranking-info .name { font-weight: 600; font-size: 0.9rem; }
+        .ranking-info .detail { font-size: 0.78rem; color: var(--text-muted); }
+        .ranking-score {
+            font-weight: 800;
+            font-size: 1.1rem;
+            color: var(--brand-primary);
+        }
+
+        /* Tables */
+        .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; min-width: 600px; }
+        th {
+            text-align: left;
+            padding: 14px 16px;
+            border-bottom: 2px solid var(--border);
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+            color: var(--text-main);
+        }
+        tr:hover td { background: rgba(76, 175, 80, 0.02); }
+
+        /* List Items */
+        .list-item {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            transition: border-color 0.3s ease, transform 0.2s ease;
+        }
+        .list-item:hover { border-color: var(--brand-primary); transform: translateX(4px); }
+        .list-item-info { flex: 1; min-width: 0; }
+        .list-item-info .title { font-weight: 600; font-size: 0.95rem; }
+        .list-item-info .subtitle { font-size: 0.82rem; color: var(--text-muted); margin-top: 3px; }
+        .list-item-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+        /* Badge */
+        .badge {
+            padding: 4px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .badge-success { background: var(--success-bg); color: var(--success); }
+        .badge-danger { background: var(--danger-bg); color: var(--danger); }
+        .badge-warning { background: var(--warning-bg); color: var(--warning); }
+        .badge-info { background: var(--info-bg); color: var(--info); }
+        .badge-brand { background: rgba(76, 175, 80, 0.1); color: var(--brand-primary); }
+
+        /* Filters bar */
+        .filters-bar {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .filters-bar .input-tech { margin: 0; width: auto; min-width: 180px; }
+        .filters-bar label {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-input);
+            border-radius: var(--radius-md);
+            padding: 4px;
+            margin-bottom: 24px;
+            overflow-x: auto;
+        }
+        .tab-btn {
+            padding: 10px 20px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-family: inherit;
+            font-weight: 600;
+            font-size: 0.88rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+        .tab-btn.active { background: var(--brand-primary); color: white; }
+        .tab-btn:hover:not(.active) { color: var(--text-main); }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-xl);
+            padding: 36px;
+            width: 100%;
+            max-width: 480px;
+            transform: translateY(20px);
+            transition: transform 0.3s ease;
+        }
+        .modal-overlay.active .modal { transform: translateY(0); }
+        .modal h2 { font-size: 1.3rem; font-weight: 800; margin-bottom: 8px; }
+        .modal p { color: var(--text-muted); margin-bottom: 24px; font-size: 0.92rem; }
+        .modal-actions { display: flex; gap: 12px; margin-top: 24px; }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 3000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .toast {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: var(--shadow-lg);
+            animation: slideInRight 0.3s ease;
+            min-width: 300px;
+            max-width: 420px;
+        }
+        .toast.success { border-left: 4px solid var(--success); }
+        .toast.error { border-left: 4px solid var(--danger); }
+        .toast.warning { border-left: 4px solid var(--warning); }
+        .toast.info { border-left: 4px solid var(--info); }
+        .toast-icon { flex-shrink: 0; }
+        .toast-content { flex: 1; }
+        .toast-content .toast-title { font-weight: 700; font-size: 0.9rem; }
+        .toast-content .toast-msg { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+        .toast-close {
+            background: none; border: none; color: var(--text-muted); cursor: pointer;
+            padding: 4px; flex-shrink: 0;
+        }
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: var(--text-muted);
+        }
+        .empty-state i { margin-bottom: 16px; opacity: 0.4; }
+        .empty-state h3 { font-size: 1.1rem; margin-bottom: 8px; color: var(--text-main); }
+        .empty-state p { font-size: 0.9rem; }
+
+        /* Loader */
+        .loader {
+            display: inline-block;
+            width: 20px; height: 20px;
+            border: 2px solid var(--border);
+            border-top-color: var(--brand-primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Footer */
+        .footer-main {
+            padding: 24px 0;
+            text-align: center;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            margin-top: auto;
+            border-top: 1px solid var(--border);
+        }
+        .footer-main strong { color: var(--brand-primary); }
+
+        /* Sections */
+        .view-section { display: none; animation: fadeUp 0.4s ease; }
+        .view-section.active { display: block; }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Mobile overlay */
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+        .sidebar-overlay.active { display: block; }
+
+        /* ============================================= */
+        /* RESPONSIVO MOBILE                             */
+        /* ============================================= */
+        @media (max-width: 1024px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .info-grid { grid-template-columns: 1fr 1fr; }
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 768px) {
+            .login-container {
+                grid-template-columns: 1fr;
+                gap: 30px;
+                max-width: 480px;
+            }
+            .login-info-side { text-align: center; order: -1; }
+            .login-info-side h1 { font-size: 1.8rem; }
+            .login-info-side .logo-educheck { display: none; }
+            .login-glass { padding: 36px 24px; }
+            .tech-cards-login { gap: 10px; }
+            .tech-card-mini { padding: 14px 16px; }
+            .tech-card-mini .icon-box { width: 36px; height: 36px; }
+            .tech-card-mini h4 { font-size: 0.88rem; }
+            .tech-card-mini p { font-size: 0.78rem; }
+
+            .sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
+                width: 280px;
+            }
+            .sidebar.open { transform: translateX(0); }
+
+            .btn-menu-mobile { display: flex; }
+
+            .top-bar { margin-left: 0; padding: 14px 16px; }
+            .main-content { margin-left: 0; padding: 20px 16px; padding-bottom: 30px; }
+
+            .stats-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+            .stat-box { padding: 16px; }
+            .stat-box .val { font-size: 1.5rem; }
+
+            .info-grid { grid-template-columns: 1fr; }
+            .charts-grid { grid-template-columns: 1fr; }
+
+            .card { padding: 18px; }
+            .card-header { flex-direction: column; align-items: flex-start; }
+
+            .filters-bar { flex-direction: column; }
+            .filters-bar .input-tech { width: 100%; min-width: unset; }
+            .filter-group { width: 100%; }
+
+            .list-item { flex-direction: column; align-items: flex-start; gap: 10px; }
+            .list-item-actions { width: 100%; justify-content: flex-end; }
+
+            .btn-tech.btn-full-mobile { width: 100%; }
+
+            .modal { padding: 24px; margin: 16px; }
+            .modal-actions { flex-direction: column; }
+
+            .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .tab-btn { padding: 8px 14px; font-size: 0.82rem; }
+
+            .page-header h1 { font-size: 1.4rem; }
+
+            table { min-width: 500px; }
+
+            .toast { min-width: unset; max-width: calc(100vw - 40px); }
+            .toast-container { left: 20px; right: 20px; }
+        }
+
+        @media (max-width: 400px) {
+            .stats-grid { grid-template-columns: 1fr; }
+            .login-glass { padding: 28px 18px; }
+        }
+
+        /* Print */
+        @media print {
+            .sidebar, .top-bar, .btn-tech, .nav-link { display: none !important; }
+            .main-content { margin-left: 0 !important; padding: 0 !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Modal de Recuperação de Senha -->
+    <div class="modal-overlay" id="modal-reset">
+        <div class="modal">
+            <h2>Recuperar Senha</h2>
+            <p>Informe seu e-mail cadastrado. Enviaremos um link para redefinir sua senha.</p>
+            <div class="input-group">
+                <i data-lucide="mail" size="18" class="input-icon"></i>
+                <input type="email" id="reset-email" class="input-tech" placeholder="Seu e-mail cadastrado">
+            </div>
+            <div class="modal-actions">
+                <button class="btn-tech btn-brand btn-full" onclick="enviarResetSenha()">
+                    <i data-lucide="send" size="18"></i> Enviar Link
+                </button>
+                <button class="btn-tech btn-ghost btn-full" onclick="fecharModal('modal-reset')">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA DE LOGIN -->
+    <div id="pagina-login">
+        <div class="login-container">
+            <div class="login-info-side">
+                <div class="logo-educheck" style="justify-content: flex-start;">
+                    <img src="data:image/png;base64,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" alt="EduCheck" width="52" height="52">
+                    <span class="logo-text">EduCheck</span>
+                </div>
+                <h1>Inteligência a serviço da educação.</h1>
+                <p>O EduCheck automatiza a correção de provas e gera dados precisos para o acompanhamento pedagógico em tempo real.</p>
+                
+                <div class="tech-cards-login">
+                    <div class="tech-card-mini">
+                        <div class="icon-box"><i data-lucide="scan" size="22"></i></div>
+                        <div>
+                            <h4>Scanner Inteligente</h4>
+                            <p>Escaneie gabaritos e corrija provas automaticamente.</p>
+                        </div>
+                    </div>
+                    <div class="tech-card-mini">
+                        <div class="icon-box"><i data-lucide="bar-chart-horizontal" size="22"></i></div>
+                        <div>
+                            <h4>Análise de Dados</h4>
+                            <p>Gráficos automáticos de desempenho por turma e aluno.</p>
+                        </div>
+                    </div>
+                    <div class="tech-card-mini">
+                        <div class="icon-box"><i data-lucide="shield-check" size="22"></i></div>
+                        <div>
+                            <h4>Segurança Total</h4>
+                            <p>Armazenamento em nuvem com criptografia avançada.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="login-glass">
+                <div class="logo-educheck" style="justify-content: center; margin-bottom: 20px;">
+                    <img src="data:image/png;base64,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" alt="EduCheck" width="44" height="44">
+                    <span class="logo-text">EduCheck</span>
+                </div>
+                <h2>Acesso ao Portal</h2>
+                <p class="login-subtitle">Entre com suas credenciais de professor</p>
+                
+                <div id="campo-nome-reg" style="display:none;">
+                    <div class="input-group">
+                        <i data-lucide="user" size="18" class="input-icon"></i>
+                        <input type="text" id="reg_nome" class="input-tech" placeholder="Nome Completo">
+                    </div>
+                </div>
+                <div class="input-group">
+                    <i data-lucide="mail" size="18" class="input-icon"></i>
+                    <input type="email" id="user_input" class="input-tech" placeholder="E-mail">
+                </div>
+                <div class="input-group">
+                    <i data-lucide="lock" size="18" class="input-icon"></i>
+                    <input type="password" id="pass_input" class="input-tech" placeholder="Senha" style="padding-right: 50px;">
+                    <button type="button" onclick="toggleSenha()" class="btn-eye" title="Mostrar/Esconder senha">
+                        <i data-lucide="eye" size="22" id="icon-eye"></i>
+                    </button>
+                </div>
+                
+                <div style="text-align: right; margin-bottom: 20px;">
+                    <button class="link-btn" onclick="abrirModal('modal-reset')">Esqueceu a senha?</button>
+                </div>
+
+                <button id="btn-auth" class="btn-tech btn-brand btn-full" onclick="processarAuth()">
+                    ENTRAR NO SISTEMA <i data-lucide="arrow-right" size="18"></i>
+                </button>
+                
+                <p style="margin-top: 24px;">
+                    <button id="toggle-link" class="link-btn" onclick="toggleModo()">
+                        Ainda não tem conta? <span>Cadastre-se agora</span>
+                    </button>
+                </p>
+            </div>
+        </div>
+        
+        <footer class="footer-main" style="border: none; margin-top: 40px; width: 100%; position: relative; z-index: 1;">
+            EduCheck &copy; 2026 | Desenvolvido por <strong>Ygor Soares</strong>
+        </footer>
+    </div>
+
+    <!-- Sidebar Overlay Mobile -->
+    <div class="sidebar-overlay" id="sidebar-overlay" onclick="fecharSidebar()"></div>
+
+    <!-- SISTEMA -->
+    <div id="sistema-layout">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <img src="data:image/png;base64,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" alt="EduCheck" width="36" height="36" style="filter: drop-shadow(0 0 12px var(--brand-glow)); border-radius: 8px;">
+                <span class="logo-text">EduCheck</span>
+            </div>
+            <nav style="flex-grow: 1;">
+                <div class="nav-section-title">Principal</div>
+                <div class="nav-link active" onclick="navegar('home', this)"><i data-lucide="layout-grid" size="20"></i> <span>Dashboard</span></div>
+                <div class="nav-link" onclick="navegar('turmas', this)"><i data-lucide="users" size="20"></i> <span>Turmas</span></div>
+                <div class="nav-link" onclick="navegar('gabaritos', this)"><i data-lucide="clipboard-list" size="20"></i> <span>Gabaritos</span></div>
+                
+                <div class="nav-section-title">Ferramentas</div>
+                <div class="nav-link" onclick="navegar('correcao', this)"><i data-lucide="scan" size="20"></i> <span>Scanner IA</span></div>
+                <div class="nav-link" onclick="navegar('analise', this)"><i data-lucide="bar-chart-3" size="20"></i> <span>Análise</span></div>
+                
+                <div id="nav-admin-section" style="display:none;">
+                    <div class="nav-section-title">Administração</div>
+                    <div class="nav-link" onclick="navegar('admin', this)">
+                        <i data-lucide="shield" size="20"></i> <span>Painel Admin</span>
+                        <span class="nav-badge" id="badge-pendentes" style="display:none;">0</span>
+                    </div>
+                </div>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="nav-link" onclick="logout()" style="color: var(--danger); border: none; padding-left: 0;">
+                    <i data-lucide="log-out" size="20"></i> <span>Sair do Sistema</span>
+                </div>
+            </div>
+        </aside>
+
+        <header class="top-bar">
+            <div class="top-bar-left">
+                <button class="btn-menu-mobile" onclick="toggleSidebar()">
+                    <i data-lucide="menu" size="24"></i>
+                </button>
+                <h2 id="saudacao">Carregando...</h2>
+            </div>
+            <div class="top-bar-right">
+                <div class="user-avatar" id="user-initials">P</div>
+            </div>
+        </header>
+
+        <main class="main-content">
+
+            <!-- ==================== DASHBOARD ==================== -->
+            <section id="sec-home" class="view-section active">
+                <div class="page-header">
+                    <h1>Painel de Controle</h1>
+                    <p>Visão geral da sua produtividade acadêmica e desempenho das turmas.</p>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-icon" style="background: rgba(76,175,80,0.1);"><i data-lucide="users" size="22" style="color:var(--brand-primary)"></i></div>
+                        <h3>Turmas</h3>
+                        <div class="val" id="st-turmas">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-icon" style="background: var(--info-bg);"><i data-lucide="clipboard-list" size="22" style="color:var(--info)"></i></div>
+                        <h3>Gabaritos</h3>
+                        <div class="val" id="st-gabaritos">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-icon" style="background: var(--warning-bg);"><i data-lucide="scan" size="22" style="color:var(--warning)"></i></div>
+                        <h3>Correções</h3>
+                        <div class="val" id="st-correcoes">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-icon" style="background: var(--success-bg);"><i data-lucide="trophy" size="22" style="color:var(--success)"></i></div>
+                        <h3>Média Global</h3>
+                        <div class="val" id="st-media">0.0</div>
+                    </div>
+                </div>
+
+                <!-- Dashboard content area - hidden when no data -->
+                <div id="dash-data-area" style="display:none;">
+                    <!-- Dashboard Filters -->
+                    <div class="card" id="dash-filters-card">
+                        <div class="card-header">
+                            <h3><i data-lucide="filter" size="20"></i> Filtros</h3>
+                        </div>
+                        <div class="filters-bar">
+                            <div class="filter-group">
+                                <label>Prova</label>
+                                <select id="dash-filtro-prova" class="input-tech" onchange="renderDashboard()">
+                                    <option value="">Todas</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Turma</label>
+                                <select id="dash-filtro-turma" class="input-tech" onchange="renderDashboard()">
+                                    <option value="">Todas</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label>Período</label>
+                                <select id="dash-filtro-periodo" class="input-tech" onchange="renderDashboard()">
+                                    <option value="">Todos</option>
+                                    <option value="7">7 dias</option>
+                                    <option value="30">30 dias</option>
+                                    <option value="90">3 meses</option>
+                                    <option value="180">6 meses</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts -->
+                    <div class="charts-grid">
+                        <div class="chart-card">
+                            <h3><i data-lucide="bar-chart" size="18"></i> Distribuição de Notas</h3>
+                            <div style="height:200px;"><canvas id="chartNotas"></canvas></div>
+                        </div>
+                        <div class="chart-card">
+                            <h3><i data-lucide="pie-chart" size="18"></i> Média por Turma</h3>
+                            <div style="height:200px;"><canvas id="chartTurmas"></canvas></div>
+                        </div>
+                        <div class="chart-card">
+                            <h3><i data-lucide="trending-up" size="18"></i> Evolução das Médias</h3>
+                            <div style="height:200px;"><canvas id="chartEvolucao"></canvas></div>
+                        </div>
+                        <div class="chart-card">
+                            <h3><i data-lucide="target" size="18"></i> Desempenho por Prova</h3>
+                            <div style="height:200px;"><canvas id="chartProvas"></canvas></div>
+                        </div>
+                    </div>
+
+                    <!-- Rankings -->
+                    <div class="charts-grid">
+                        <div class="chart-card">
+                            <h3><i data-lucide="trophy" size="18"></i> Melhores Turmas</h3>
+                            <ul class="ranking-list" id="ranking-turmas"></ul>
+                            <div class="empty-state" id="empty-ranking-turmas" style="display:none; padding: 16px;">
+                                <p>Nenhuma correção registrada.</p>
+                            </div>
+                        </div>
+                        <div class="chart-card">
+                            <h3><i data-lucide="award" size="18"></i> Melhores Alunos</h3>
+                            <ul class="ranking-list" id="ranking-alunos"></ul>
+                            <div class="empty-state" id="empty-ranking-alunos" style="display:none; padding: 16px;">
+                                <p>Nenhuma correção registrada.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Empty state when no corrections -->
+                <div id="dash-empty-state">
+                    <div class="empty-state" style="padding: 48px 24px;">
+                        <i data-lucide="bar-chart-3" size="56"></i>
+                        <h3>Sem dados de desempenho</h3>
+                        <p>Registre correções de provas para visualizar gráficos, rankings e filtros aqui.</p>
+                    </div>
+                </div>
+
+                <!-- Info Cards -->
+                <div class="info-grid">
+                    <div class="info-card">
+                        <div class="icon-wrap"><i data-lucide="clipboard-check" size="24"></i></div>
+                        <h3>Correção Inteligente</h3>
+                        <p>Escaneie gabaritos com a câmera e o sistema calcula a nota automaticamente.</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="icon-wrap"><i data-lucide="shield-check" size="24"></i></div>
+                        <h3>Segurança de Dados</h3>
+                        <p>Notas e dados dos alunos armazenados em nuvem com backup automático.</p>
+                    </div>
+                    <div class="info-card">
+                        <div class="icon-wrap"><i data-lucide="smartphone" size="24"></i></div>
+                        <h3>Mobilidade Total</h3>
+                        <p>Acesse e corrija provas de qualquer dispositivo com total agilidade.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== TURMAS ==================== -->
+            <section id="sec-turmas" class="view-section">
+                <div class="page-header">
+                    <h1>Gerenciar Turmas</h1>
+                    <p>Crie e organize suas turmas e alunos para facilitar o acompanhamento.</p>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i data-lucide="plus-circle" size="20"></i> Nova Turma</h3>
+                    </div>
+                    <div style="display:flex; gap:12px; flex-wrap: wrap;">
+                        <input type="text" id="in-turma" class="input-tech" placeholder="Ex: 3º Ano B" style="flex:1; min-width:200px;">
+                        <button class="btn-tech btn-brand btn-sm" onclick="salvarTurma()">
+                            <i data-lucide="plus" size="18"></i> Criar Turma
+                        </button>
+                    </div>
+                </div>
+                <div id="lista-turmas">
+                    <div class="empty-state" id="empty-turmas">
+                        <i data-lucide="users" size="48"></i>
+                        <h3>Nenhuma turma cadastrada</h3>
+                        <p>Crie sua primeira turma para começar a organizar seus alunos.</p>
+                    </div>
+                </div>
+                <div id="area-alunos" style="display:none; margin-top:32px;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 id="titulo-turma-aluno" style="color: var(--brand-primary);"><i data-lucide="user-plus" size="20"></i> Alunos</h3>
+                        </div>
+                        <div style="display:flex; gap:12px; flex-wrap: wrap;">
+                            <input type="text" id="in-aluno-nome" class="input-tech" placeholder="Nome do Aluno" style="flex:1; min-width:200px;">
+                            <button class="btn-tech btn-brand btn-sm" onclick="salvarAluno()">
+                                <i data-lucide="user-plus" size="18"></i> Adicionar
+                            </button>
+                        </div>
+                    </div>
+                    <div id="lista-alunos"></div>
+                </div>
+            </section>
+
+            <!-- ==================== GABARITOS ==================== -->
+            <section id="sec-gabaritos" class="view-section">
+                <div class="page-header">
+                    <h1>Meus Gabaritos</h1>
+                    <p>Cadastre os gabaritos oficiais das avaliações para correção automática.</p>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i data-lucide="file-plus" size="20"></i> Novo Gabarito</h3>
+                    </div>
+                    <div style="display:grid; gap:16px;">
+                        <div>
+                            <label style="color:var(--text-muted); display:block; margin-bottom:6px; font-size:0.88rem; font-weight:600;">Nome da Avaliação</label>
+                            <input type="text" id="in-prova-nome" class="input-tech" placeholder="Ex: Simulado ENEM - Matemática">
+                        </div>
+                        <div>
+                            <label style="color:var(--text-muted); display:block; margin-bottom:6px; font-size:0.88rem; font-weight:600;">Sequência de Respostas</label>
+                            <input type="text" id="in-prova-gab" class="input-tech" placeholder="Ex: ABCDEABCDE" style="text-transform: uppercase;">
+                        </div>
+                        <button class="btn-tech btn-brand" onclick="salvarGabarito()">
+                            <i data-lucide="save" size="18"></i> SALVAR GABARITO
+                        </button>
+                    </div>
+                </div>
+                <div id="lista-gabaritos">
+                    <div class="empty-state" id="empty-gabaritos">
+                        <i data-lucide="clipboard-list" size="48"></i>
+                        <h3>Nenhum gabarito cadastrado</h3>
+                        <p>Cadastre seu primeiro gabarito para iniciar as correções.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SCANNER ==================== -->
+            <section id="sec-correcao" class="view-section">
+                <div class="page-header">
+                    <h1>Scanner de Gabarito</h1>
+                    <p>Escaneie o gabarito do aluno com a câmera e o sistema calcula a nota automaticamente.</p>
+                </div>
+
+                <!-- Configuração -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i data-lucide="settings" size="20"></i> Configurar Correção</h3>
+                    </div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:20px;" class="scan-grid">
+                        <div>
+                            <label style="color:var(--text-muted); display:block; margin-bottom:6px; font-size:0.88rem; font-weight:600;">Prova (Gabarito)</label>
+                            <select id="sel-prova-scan" class="input-tech" onchange="mostrarGabaritoSelecionado()"></select>
+                        </div>
+                        <div>
+                            <label style="color:var(--text-muted); display:block; margin-bottom:6px; font-size:0.88rem; font-weight:600;">Turma</label>
+                            <select id="sel-turma-scan" class="input-tech" onchange="atualizarAlunosScan()"></select>
+                        </div>
+                    </div>
+                    <div style="margin-bottom:20px;">
+                        <label style="color:var(--text-muted); display:block; margin-bottom:6px; font-size:0.88rem; font-weight:600;">Aluno</label>
+                        <select id="sel-aluno-scan" class="input-tech"></select>
+                    </div>
+                    <div id="gabarito-info" style="display:none; margin-bottom:20px; padding:14px; background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-md);">
+                        <div style="font-size:0.82rem; color:var(--text-muted); font-weight:600; margin-bottom:6px;">Gabarito Oficial:</div>
+                        <div id="gabarito-oficial" style="font-family:monospace; font-size:1.1rem; color:var(--brand-primary); font-weight:700; letter-spacing:3px;"></div>
+                        <div id="gabarito-qtd" style="font-size:0.8rem; color:var(--text-muted); margin-top:4px;"></div>
+                    </div>
+                </div>
+
+                <!-- Scanner com câmera -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i data-lucide="scan" size="20"></i> Escanear Gabarito</h3>
+                    </div>
+                    <div id="area-camera" style="display:none; text-align:center; background: #000; border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px;">
+                        <!-- STATUS DO OpenCV -->
+                        <div id="omr-status" style="background: rgba(255,255,255,0.1); padding: 10px; border-radius: 6px; margin-bottom: 12px; font-size: 0.85rem; color: var(--text-muted);">
+                            <span id="omr-status-text">⏳ Carregando OpenCV.js...</span>
+                        </div>
+                        
+                        <video id="video" autoplay playsinline style="width: 100%; max-width: 500px; border-radius: var(--radius-md); border: 2px solid var(--brand-primary);"></video>
+                        
+                        <!-- PREVIEW DE DEBUG (Canvas Oculto) -->
+                        <canvas id="debug-canvas" style="display:none; width: 100px; height: 80px; border: 1px solid var(--brand-primary); margin-top: 10px; border-radius: 4px;"></canvas>
+                        
+                        <p style="color:var(--text-muted); font-size:0.85rem; margin-top:10px;">Posicione o gabarito do aluno na frente da câmera</p>
+                        <div style="margin-top: 12px; display: flex; gap: 12px; justify-content: center; flex-wrap:wrap;">
+                            <button class="btn-tech btn-brand" onclick="capturarECorrigir()">
+                                <i data-lucide="camera" size="18"></i> Capturar e Corrigir
+                            </button>
+                            <button class="btn-tech btn-danger" onclick="pararCamera()">
+                                <i data-lucide="x" size="18"></i> Fechar Câmera
+                            </button>
+                        </div>
+                    </div>
+                    <button id="btn-abrir-cam" class="btn-tech btn-brand btn-full" onclick="abrirCamera()" style="margin-bottom:16px;">
+                        <i data-lucide="camera" size="18"></i> ATIVAR CÂMERA PARA ESCANEAR
+                    </button>
+                    <p style="color:var(--text-muted); font-size:0.85rem; text-align:center;">Ou insira as respostas manualmente abaixo:</p>
+                </div>
+
+                <!-- Correção manual -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i data-lucide="edit-3" size="20"></i> Correção Manual</h3>
+                    </div>
+                    <div style="margin-bottom:20px;">
+                        <label style="color:var(--text-muted); display:block; margin-bottom:6px; font-size:0.88rem; font-weight:600;">Respostas do Aluno</label>
+                        <input type="text" id="input-respostas-aluno" class="input-tech" placeholder="Ex: ABCDEABCDE" style="text-transform: uppercase;">
+                        <p style="color:var(--text-muted); font-size:0.78rem; margin-top:4px;">Digite as respostas na mesma ordem do gabarito (A, B, C, D ou E)</p>
+                    </div>
+                    <button class="btn-tech btn-brand btn-full" onclick="corrigirManual()">
+                        <i data-lucide="check-circle" size="18"></i> CORRIGIR E REGISTRAR NOTA
+                    </button>
+                    <div id="resultado-correcao" style="display:none; margin-top:20px; padding:20px; background:var(--bg-input); border:1px solid var(--border); border-radius:var(--radius-lg);">
+                        <h4 style="margin-bottom:12px; color:var(--text-bright);"><i data-lucide="file-check" size="18"></i> Resultado da Correção</h4>
+                        <div id="resultado-detalhes"></div>
+                    </div>
+                </div>
+
+                <!-- Registro direto de nota -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i data-lucide="pen-tool" size="20"></i> Registro Direto de Nota</h3>
+                    </div>
+                    <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:16px;">Se preferir, insira a nota diretamente sem comparar com gabarito.</p>
+                    <div style="margin-bottom:20px;">
+                        <label style="color:var(--text-muted); display:block; margin-bottom:6px; font-size:0.88rem; font-weight:600;">Nota (0 a 10)</label>
+                        <input type="number" id="input-nota-manual" class="input-tech" placeholder="Ex: 8.5" min="0" max="10" step="0.1">
+                    </div>
+                    <button class="btn-tech btn-brand btn-full" onclick="registrarNotaDireta()">
+                        <i data-lucide="save" size="18"></i> REGISTRAR NOTA
+                    </button>
+                </div>
+            </section>
+
+            <!-- ==================== ANÁLISE ==================== -->
+            <section id="sec-analise" class="view-section">
+                <div class="page-header">
+                    <h1>Análise de Desempenho</h1>
+                    <p>Acompanhe o desempenho detalhado dos alunos e turmas.</p>
+                </div>
+
+                <div class="card" style="margin-bottom: 20px;">
+                    <div class="card-header">
+                        <h3><i data-lucide="filter" size="20"></i> Filtros</h3>
+                    </div>
+                    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                        <select id="filtro-prova" class="input-tech" style="width:auto; min-width:160px; flex:1;" onchange="renderAnalise()">
+                            <option value="">Todas as Provas</option>
+                        </select>
+                        <select id="filtro-turma-analise" class="input-tech" style="width:auto; min-width:160px; flex:1;" onchange="renderAnalise()">
+                            <option value="">Todas as Turmas</option>
+                        </select>
+                        <button class="btn-tech btn-danger btn-sm" onclick="limparNotasFiltro()">
+                            <i data-lucide="trash-2" size="16"></i> Limpar Notas
+                        </button>
+                    </div>
+                </div>
+
+                <div id="analise-charts-area" style="display:none;">
+                    <div class="charts-grid">
+                        <div class="chart-card full">
+                            <h3><i data-lucide="bar-chart" size="18"></i> Distribuição de Notas</h3>
+                            <div style="height:180px;"><canvas id="chartNotasAnalise"></canvas></div>
+                        </div>
+                        <div class="chart-card">
+                            <h3><i data-lucide="pie-chart" size="18"></i> Média por Turma</h3>
+                            <div style="height:220px;"><canvas id="chartTurmasAnalise"></canvas></div>
+                        </div>
+                        <div class="chart-card">
+                            <h3><i data-lucide="bar-chart-horizontal" size="18"></i> Comparativo por Prova</h3>
+                            <div style="height:220px;"><canvas id="chartProvasAnalise"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i data-lucide="table" size="20"></i> Planilha de Acompanhamento</h3>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Aluno</th>
+                                    <th>Turma</th>
+                                    <th>Prova</th>
+                                    <th>Nota</th>
+                                    <th>Data</th>
+                                    <th>Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="corpo-planilha"></tbody>
+                        </table>
+                    </div>
+                    <div class="empty-state" id="empty-analise" style="display:none;">
+                        <i data-lucide="bar-chart-3" size="48"></i>
+                        <h3>Nenhuma correção encontrada</h3>
+                        <p>Utilize o Scanner IA para corrigir provas e os dados aparecerão aqui.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== ADMIN ==================== -->
+            <section id="sec-admin" class="view-section">
+                <div class="page-header">
+                    <h1>Painel do Administrador</h1>
+                    <p>Gerencie os cadastros de professores e controle os acessos ao sistema.</p>
+                </div>
+
+                <div class="tabs" id="admin-tabs">
+                    <button class="tab-btn active" onclick="switchAdminTab('pendentes', this)">
+                        Cadastros Pendentes
+                    </button>
+                    <button class="tab-btn" onclick="switchAdminTab('aprovados', this)">
+                        Usuários Aprovados
+                    </button>
+                    <button class="tab-btn" onclick="switchAdminTab('rejeitados', this)">
+                        Rejeitados / Bloqueados
+                    </button>
+                </div>
+
+                <div id="admin-tab-pendentes">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i data-lucide="user-check" size="20"></i> Aguardando Aprovação</h3>
+                        </div>
+                        <div id="lista-pendentes">
+                            <div class="empty-state">
+                                <i data-lucide="inbox" size="48"></i>
+                                <h3>Nenhum cadastro pendente</h3>
+                                <p>Todos os cadastros foram processados.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="admin-tab-aprovados" style="display:none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i data-lucide="users" size="20"></i> Professores com Acesso</h3>
+                        </div>
+                        <div id="lista-aprovados">
+                            <div class="empty-state">
+                                <i data-lucide="users" size="48"></i>
+                                <h3>Nenhum professor aprovado</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="admin-tab-rejeitados" style="display:none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3><i data-lucide="user-x" size="20"></i> Acessos Bloqueados</h3>
+                        </div>
+                        <div id="lista-rejeitados">
+                            <div class="empty-state">
+                                <i data-lucide="user-x" size="48"></i>
+                                <h3>Nenhum usuário bloqueado</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <footer class="footer-main">
+                EduCheck &copy; 2026 | Desenvolvido por <strong>Ygor Soares</strong>
+            </footer>
+        </main>
+    </div>
+
+    <script>
+        // =============================================
+        // FIREBASE CONFIG
+        // =============================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyBFoxyxHCBfBVQcic282Volco5jzroMIl0",
+            authDomain: "educheck-7dfc1.firebaseapp.com",
+            projectId: "educheck-7dfc1",
+            storageBucket: "educheck-7dfc1.firebasestorage.app",
+            messagingSenderId: "9212522847",
+            appId: "1:9212522847:web:006707c8f593cbcd2ec6ea"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // =============================================
+        // GLOBAL STATE
+        // =============================================
+        const ADMIN_EMAIL = 'ygorsoares652@gmail.com';
+        let userLogado = null;
+        let modoCadastro = false;
+        let idTurmaAtiva = null;
+        let charts = {};
+        let allCorrecoes = [];
+        let allTurmas = [];
+        let allGabaritos = [];
+
+        lucide.createIcons();
+
+        // =============================================
+        // TOAST NOTIFICATIONS
+        // =============================================
+        function toggleSenha() {
+            const input = document.getElementById('pass_input');
+            const icon = document.querySelector('#icon-eye');
+            if (input.type === 'password') {
+                input.type = 'text';
+                // Trocar ícone para eye-off
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        // =============================================
+        function showToast(type, title, msg) {
+            const container = document.getElementById('toast-container');
+            const icons = {
+                success: '<i data-lucide="check-circle" size="20" style="color:var(--success)"></i>',
+                error: '<i data-lucide="alert-circle" size="20" style="color:var(--danger)"></i>',
+                warning: '<i data-lucide="alert-triangle" size="20" style="color:var(--warning)"></i>',
+                info: '<i data-lucide="info" size="20" style="color:var(--info)"></i>'
+            };
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `
+                <div class="toast-icon">${icons[type]}</div>
+                <div class="toast-content">
+                    <div class="toast-title">${title}</div>
+                    ${msg ? `<div class="toast-msg">${msg}</div>` : ''}
+                </div>
+                <button class="toast-close" onclick="this.parentElement.remove()">
+                    <i data-lucide="x" size="16"></i>
+                </button>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => { if (toast.parentElement) toast.remove(); }, 4000);
+        }
+
+        // =============================================
+        // MODAL HELPERS
+        // =============================================
+        function abrirModal(id) {
+            document.getElementById(id).classList.add('active');
+        }
+        function fecharModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        // =============================================
+        // MOBILE SIDEBAR
+        // =============================================
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+            document.getElementById('sidebar-overlay').classList.toggle('active');
+        }
+        function fecharSidebar() {
+            document.getElementById('sidebar').classList.remove('open');
+            document.getElementById('sidebar-overlay').classList.remove('active');
+        }
+
+        // =============================================
+        // AUTH - LOGIN / CADASTRO / RESET SENHA
+        // =============================================
+        function toggleModo() {
+            modoCadastro = !modoCadastro;
+            document.getElementById('campo-nome-reg').style.display = modoCadastro ? 'block' : 'none';
+            document.getElementById('btn-auth').innerHTML = modoCadastro
+                ? 'CRIAR CONTA <i data-lucide="user-plus" size="18"></i>'
+                : 'ENTRAR NO SISTEMA <i data-lucide="arrow-right" size="18"></i>';
+            document.getElementById('toggle-link').innerHTML = modoCadastro
+                ? 'Já tem conta? <span>Fazer Login</span>'
+                : 'Ainda não tem conta? <span>Cadastre-se agora</span>';
+            lucide.createIcons();
+        }
+
+        async function processarAuth() {
+            const email = document.getElementById('user_input').value.trim();
+            const pass = document.getElementById('pass_input').value.trim();
+            const nome = document.getElementById('reg_nome').value.trim();
+
+            if (!email || !pass) return showToast('warning', 'Atenção', 'Preencha todos os campos.');
+            if (pass.length < 6) return showToast('warning', 'Atenção', 'A senha deve ter pelo menos 6 caracteres.');
+
+            const btn = document.getElementById('btn-auth');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="loader"></span> Processando...';
+            btn.disabled = true;
+
+            try {
+                if (modoCadastro) {
+                    if (!nome) {
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                        return showToast('warning', 'Atenção', 'Informe seu nome completo.');
+                    }
+                    const res = await auth.createUserWithEmailAndPassword(email, pass);
+                    await db.collection("usuarios").doc(res.user.uid).set({
+                        nome: nome,
+                        email: email,
+                        tipo: 'professor',
+                        status: 'pendente',
+                        criadoEm: new Date()
+                    });
+                    await auth.signOut();
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    showToast('success', 'Cadastro Realizado!', 'Aguarde a aprovação do administrador para acessar o sistema.');
+                    toggleModo();
+                } else {
+                    const res = await auth.signInWithEmailAndPassword(email, pass);
+                    const doc = await db.collection("usuarios").doc(res.user.uid).get();
+                    
+                    if (!doc.exists) {
+                        await auth.signOut();
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                        return showToast('error', 'Erro', 'Usuário não encontrado no sistema.');
+                    }
+
+                    const userData = doc.data();
+                    
+                    // Check status - admin (by email) always passes
+                    const isAdmin = email.toLowerCase() === ADMIN_EMAIL;
+                    if (!isAdmin && userData.status === 'pendente') {
+                        await auth.signOut();
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                        return showToast('warning', 'Acesso Pendente', 'Seu cadastro ainda está aguardando aprovação do administrador.');
+                    }
+                    if (!isAdmin && userData.status === 'rejeitado') {
+                        await auth.signOut();
+                        btn.innerHTML = originalText;
+                        btn.disabled = false;
+                        return showToast('error', 'Acesso Negado', 'Seu acesso foi bloqueado pelo administrador.');
+                    }
+
+                    userLogado = { uid: res.user.uid, ...userData };
+                    abrirSistema();
+                }
+            } catch (e) {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+                let msg = 'Erro desconhecido.';
+                if (e.code === 'auth/user-not-found') msg = 'E-mail não encontrado.';
+                else if (e.code === 'auth/wrong-password') msg = 'Senha incorreta.';
+                else if (e.code === 'auth/invalid-email') msg = 'E-mail inválido.';
+                else if (e.code === 'auth/email-already-in-use') msg = 'Este e-mail já está cadastrado.';
+                else if (e.code === 'auth/invalid-credential') msg = 'Credenciais inválidas. Verifique e-mail e senha.';
+                else msg = e.message;
+                showToast('error', 'Erro de Autenticação', msg);
+            }
+        }
+
+        async function enviarResetSenha() {
+            const email = document.getElementById('reset-email').value.trim();
+            if (!email) return showToast('warning', 'Atenção', 'Informe o e-mail.');
+            try {
+                await auth.sendPasswordResetEmail(email);
+                showToast('success', 'E-mail Enviado!', 'Verifique sua caixa de entrada para redefinir a senha.');
+                fecharModal('modal-reset');
+                document.getElementById('reset-email').value = '';
+            } catch (e) {
+                let msg = 'Erro ao enviar e-mail.';
+                if (e.code === 'auth/user-not-found') msg = 'E-mail não encontrado no sistema.';
+                else if (e.code === 'auth/invalid-email') msg = 'E-mail inválido.';
+                showToast('error', 'Erro', msg);
+            }
+        }
+
+        // =============================================
+        // ABRIR SISTEMA
+        // =============================================
+        function abrirSistema() {
+            document.getElementById('pagina-login').style.display = 'none';
+            document.getElementById('sistema-layout').style.display = 'block';
+            
+            const hora = new Date().getHours();
+            let saudacao = hora < 12 ? "Bom dia" : (hora < 18 ? "Boa tarde" : "Boa noite");
+            document.getElementById('saudacao').innerHTML = `${saudacao}, <strong>${userLogado.nome}</strong>`;
+            document.getElementById('user-initials').innerText = userLogado.nome.charAt(0).toUpperCase();
+
+            // Show admin section only for specific admin email
+            if (userLogado.email && userLogado.email.toLowerCase() === ADMIN_EMAIL) {
+                document.getElementById('nav-admin-section').style.display = 'block';
+                carregarPendentes();
+            }
+
+            renderizarTudo();
+            lucide.createIcons();
+        }
+
+        // =============================================
+        // NAVIGATION
+        // =============================================
+        function navegar(id, el) {
+            document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            document.getElementById('sec-' + id).classList.add('active');
+            el.classList.add('active');
+            pararCamera();
+            fecharSidebar();
+            
+            if (id === 'analise') renderAnalise();
+            if (id === 'home') renderDashboard();
+            if (id === 'admin') carregarAdmin();
+            
+            window.scrollTo(0, 0);
+        }
+
+        // =============================================
+        // TURMAS CRUD
+        // =============================================
+        async function salvarTurma() {
+            const nome = document.getElementById('in-turma').value.trim();
+            if (!nome) return showToast('warning', 'Atenção', 'Informe o nome da turma.');
+            await db.collection("turmas").add({ nome, professor: userLogado.uid });
+            document.getElementById('in-turma').value = "";
+            showToast('success', 'Turma Criada', `A turma "${nome}" foi criada com sucesso.`);
+            renderizarTudo();
+        }
+
+        async function excluirTurma(id) {
+            if (!confirm("Deseja realmente excluir esta turma e todos os seus alunos?")) return;
+            // Delete alunos da turma
+            const alunosSnap = await db.collection("alunos").where("turmaId", "==", id).get();
+            const batch = db.batch();
+            alunosSnap.forEach(doc => batch.delete(doc.ref));
+            batch.delete(db.collection("turmas").doc(id));
+            await batch.commit();
+            document.getElementById('area-alunos').style.display = 'none';
+            idTurmaAtiva = null;
+            showToast('success', 'Turma Excluída', 'A turma e seus alunos foram removidos.');
+            renderizarTudo();
+        }
+
+        async function gerenciarAlunos(id, nome) {
+            idTurmaAtiva = id;
+            document.getElementById('area-alunos').style.display = 'block';
+            document.getElementById('titulo-turma-aluno').innerHTML = `<i data-lucide="user-plus" size="20"></i> Alunos: ${nome}`;
+            lucide.createIcons();
+            renderAlunos();
+            document.getElementById('area-alunos').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function salvarAluno() {
+            const nome = document.getElementById('in-aluno-nome').value.trim();
+            if (!nome || !idTurmaAtiva) return showToast('warning', 'Atenção', 'Informe o nome do aluno.');
+            await db.collection("alunos").add({ nome, turmaId: idTurmaAtiva, professor: userLogado.uid });
+            document.getElementById('in-aluno-nome').value = "";
+            showToast('success', 'Aluno Adicionado', `"${nome}" foi adicionado à turma.`);
+            renderAlunos();
+        }
+
+        async function renderAlunos() {
+            const snap = await db.collection("alunos").where("turmaId", "==", idTurmaAtiva).get();
+            const div = document.getElementById('lista-alunos');
+            if (snap.empty) {
+                div.innerHTML = '<div class="empty-state"><i data-lucide="user" size="40"></i><h3>Nenhum aluno nesta turma</h3><p>Adicione alunos usando o campo acima.</p></div>';
+                lucide.createIcons();
+                return;
+            }
+            div.innerHTML = "";
+            snap.forEach(doc => {
+                div.innerHTML += `
+                    <div class="list-item">
+                        <div class="list-item-info">
+                            <div class="title">${doc.data().nome}</div>
+                        </div>
+                        <div class="list-item-actions">
+                            <button class="btn-tech btn-danger btn-icon" onclick="excluirAluno('${doc.id}')" title="Remover aluno">
+                                <i data-lucide="trash-2" size="16"></i>
+                            </button>
+                        </div>
+                    </div>`;
+            });
+            lucide.createIcons();
+        }
+
+        async function excluirAluno(id) {
+            if (!confirm("Remover este aluno?")) return;
+            await db.collection("alunos").doc(id).delete();
+            showToast('success', 'Aluno Removido');
+            renderAlunos();
+        }
+
+        // =============================================
+        // GABARITOS CRUD
+        // =============================================
+        async function salvarGabarito() {
+            const n = document.getElementById('in-prova-nome').value.trim();
+            const g = document.getElementById('in-prova-gab').value.trim();
+            if (!n) return showToast('warning', 'Atenção', 'Informe o nome da avaliação.');
+            if (!g) return showToast('warning', 'Atenção', 'Informe a sequência de respostas.');
+            await db.collection("gabaritos").add({ nome: n, gab: g.toUpperCase(), professor: userLogado.uid });
+            document.getElementById('in-prova-nome').value = "";
+            document.getElementById('in-prova-gab').value = "";
+            showToast('success', 'Gabarito Salvo', `"${n}" com ${g.length} questões.`);
+            renderizarTudo();
+        }
+
+        async function excluirGabarito(id) {
+            if (!confirm("Excluir este gabarito?")) return;
+            await db.collection("gabaritos").doc(id).delete();
+            showToast('success', 'Gabarito Excluído');
+            renderizarTudo();
+        }
+
+        // =============================================
+        // RENDERIZAR TUDO
+        // =============================================
+        async function renderizarTudo() {
+            // Turmas
+            const tSnap = await db.collection("turmas").where("professor", "==", userLogado.uid).get();
+            allTurmas = [];
+            const lt = document.getElementById('lista-turmas');
+            const st = document.getElementById('sel-turma-scan');
+            const dashFiltroTurma = document.getElementById('dash-filtro-turma');
+            const filtroTurmaAnalise = document.getElementById('filtro-turma-analise');
+            
+            lt.innerHTML = "";
+            st.innerHTML = "<option value=''>Selecione a Turma</option>";
+            dashFiltroTurma.innerHTML = "<option value=''>Todas as Turmas</option>";
+            filtroTurmaAnalise.innerHTML = "<option value=''>Todas as Turmas</option>";
+            document.getElementById('st-turmas').innerText = tSnap.size;
+
+            if (tSnap.empty) {
+                lt.innerHTML = '<div class="empty-state" id="empty-turmas"><i data-lucide="users" size="48"></i><h3>Nenhuma turma cadastrada</h3><p>Crie sua primeira turma para começar.</p></div>';
+            }
+
+            tSnap.forEach(doc => {
+                allTurmas.push({ id: doc.id, ...doc.data() });
+                const nome = doc.data().nome;
+                lt.innerHTML += `
+                    <div class="list-item">
+                        <div class="list-item-info">
+                            <div class="title">${nome}</div>
+                            <div class="subtitle">Clique em "Alunos" para gerenciar</div>
+                        </div>
+                        <div class="list-item-actions">
+                            <button class="btn-tech btn-brand btn-sm" onclick="gerenciarAlunos('${doc.id}', '${nome.replace(/'/g, "\\'")}')">
+                                <i data-lucide="users" size="16"></i> Alunos
+                            </button>
+                            <button class="btn-tech btn-danger btn-icon" onclick="excluirTurma('${doc.id}')" title="Excluir turma">
+                                <i data-lucide="trash-2" size="16"></i>
+                            </button>
+                        </div>
+                    </div>`;
+                st.innerHTML += `<option value="${doc.id}">${nome}</option>`;
+                dashFiltroTurma.innerHTML += `<option value="${nome}">${nome}</option>`;
+                filtroTurmaAnalise.innerHTML += `<option value="${nome}">${nome}</option>`;
+            });
+
+            // Gabaritos
+            const gSnap = await db.collection("gabaritos").where("professor", "==", userLogado.uid).get();
+            allGabaritos = [];
+            const lg = document.getElementById('lista-gabaritos');
+            const sg = document.getElementById('sel-prova-scan');
+            const fg = document.getElementById('filtro-prova');
+            const dashFiltroProva = document.getElementById('dash-filtro-prova');
+            
+            lg.innerHTML = "";
+            sg.innerHTML = "<option value=''>Selecione a Prova</option>";
+            fg.innerHTML = "<option value=''>Todas as Provas</option>";
+            dashFiltroProva.innerHTML = "<option value=''>Todas as Provas</option>";
+            document.getElementById('st-gabaritos').innerText = gSnap.size;
+
+            if (gSnap.empty) {
+                lg.innerHTML = '<div class="empty-state" id="empty-gabaritos"><i data-lucide="clipboard-list" size="48"></i><h3>Nenhum gabarito cadastrado</h3><p>Cadastre seu primeiro gabarito.</p></div>';
+            }
+
+            gSnap.forEach(doc => {
+                allGabaritos.push({ id: doc.id, ...doc.data() });
+                const d = doc.data();
+                lg.innerHTML += `
+                    <div class="list-item">
+                        <div class="list-item-info">
+                            <div class="title">${d.nome}</div>
+                            <div class="subtitle"><span class="badge badge-brand">${d.gab}</span> &mdash; ${d.gab.length} questões</div>
+                        </div>
+                        <div class="list-item-actions">
+                            <button class="btn-tech btn-danger btn-icon" onclick="excluirGabarito('${doc.id}')" title="Excluir gabarito">
+                                <i data-lucide="trash-2" size="16"></i>
+                            </button>
+                        </div>
+                    </div>`;
+                sg.innerHTML += `<option value="${d.nome}">${d.nome}</option>`;
+                fg.innerHTML += `<option value="${d.nome}">${d.nome}</option>`;
+                dashFiltroProva.innerHTML += `<option value="${d.nome}">${d.nome}</option>`;
+            });
+
+            // Correções
+            const cSnap = await db.collection("correcoes").where("professor", "==", userLogado.uid).get();
+            allCorrecoes = [];
+            let soma = 0;
+            cSnap.forEach(doc => {
+                const d = { id: doc.id, ...doc.data() };
+                allCorrecoes.push(d);
+                soma += parseFloat(d.nota);
+            });
+            document.getElementById('st-correcoes').innerText = allCorrecoes.length;
+            document.getElementById('st-media').innerText = allCorrecoes.length > 0 ? (soma / allCorrecoes.length).toFixed(1) : "0.0";
+
+            lucide.createIcons();
+            renderDashboard();
+        }
+
+        // =============================================
+        // SCANNER / CÂMERA
+        // =============================================
+        async function atualizarAlunosScan() {
+            const id = document.getElementById('sel-turma-scan').value;
+            const sel = document.getElementById('sel-aluno-scan');
+            sel.innerHTML = "<option value=''>Selecione o Aluno</option>";
+            if (!id) return;
+            const snap = await db.collection("alunos").where("turmaId", "==", id).get();
+            snap.forEach(doc => sel.innerHTML += `<option value="${doc.data().nome}">${doc.data().nome}</option>`);
+        }
+
+        // Mostrar gabarito selecionado
+        function mostrarGabaritoSelecionado() {
+            const provaNome = document.getElementById('sel-prova-scan').value;
+            const info = document.getElementById('gabarito-info');
+            if (!provaNome) { info.style.display = 'none'; return; }
+            const gab = allGabaritos.find(g => g.nome === provaNome);
+            if (gab) {
+                document.getElementById('gabarito-oficial').innerText = gab.gab;
+                document.getElementById('gabarito-qtd').innerText = gab.gab.length + ' questões';
+                info.style.display = 'block';
+            } else {
+                info.style.display = 'none';
+            }
+        }
+
+        // Abrir câmera
+        function abrirCamera() {
+            const prova = document.getElementById('sel-prova-scan').value;
+            const turmaId = document.getElementById('sel-turma-scan').value;
+            const aluno = document.getElementById('sel-aluno-scan').value;
+            if (!prova || !turmaId || !aluno) return showToast('warning', 'Atenção', 'Selecione a prova, turma e aluno antes de ativar a câmera.');
+            
+            document.getElementById('area-camera').style.display = 'block';
+            document.getElementById('btn-abrir-cam').style.display = 'none';
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+                .then(s => { document.getElementById('video').srcObject = s; })
+                .catch(() => showToast('error', 'Erro', 'Câmera não disponível neste dispositivo.'));
+        }
+
+        function pararCamera() {
+            const v = document.getElementById('video');
+            if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop());
+            document.getElementById('area-camera').style.display = 'none';
+            document.getElementById('btn-abrir-cam').style.display = 'block';
+        }
+
+        // Capturar foto e corrigir (Scanner OMR com OpenCV.js)
+        async function capturarECorrigir() {
+            const prova = document.getElementById('sel-prova-scan').value;
+            const aluno = document.getElementById('sel-aluno-scan').value;
+            const turmaId = document.getElementById('sel-turma-scan').value;
+            if (!prova || !aluno || !turmaId) return showToast('warning', 'Atenção', 'Selecione prova, turma e aluno.');
+            
+            const gab = allGabaritos.find(g => g.nome === prova);
+            if (!gab) return showToast('error', 'Erro', 'Gabarito não encontrado para esta prova.');
+            
+            // Captura a imagem da câmera
+            const video = document.getElementById('video');
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            
+            // Verifica se OpenCV está pronto e processa com OMR
+            if (typeof cv !== 'undefined' && cv.Mat) {
+                showToast('info', 'Scanner OMR', 'Processando gabarito com visão computacional...');
+                try {
+                    await processarGabarito(canvas, prova, turmaId, aluno, gab);
+                } catch (e) {
+                    showToast('warning', 'OMR', 'Não foi possível ler automaticamente. Digite as respostas manualmente abaixo.');
+                }
+            } else {
+                showToast('warning', 'OpenCV não carregado', 'Use a correção manual abaixo para inserir as respostas.');
+            }
+            pararCamera();
+        }
+
+        // Comparar respostas do aluno com gabarito
+        function compararGabarito(gabOficial, respostasAluno) {
+            const gab = gabOficial.toUpperCase();
+            const resp = respostasAluno.toUpperCase();
+            const total = gab.length;
+            let acertos = 0;
+            let detalhes = [];
+            
+            for (let i = 0; i < total; i++) {
+                const correta = gab[i] || '-';
+                const respondida = resp[i] || '-';
+                const acertou = correta === respondida;
+                if (acertou) acertos++;
+                detalhes.push({ questao: i + 1, correta, respondida, acertou });
+            }
+            
+            const nota = total > 0 ? ((acertos / total) * 10).toFixed(1) : '0.0';
+            return { acertos, total, nota, detalhes };
+        }
+
+        // Correção manual (digitando respostas)
+        async function corrigirManual() {
+            const prova = document.getElementById('sel-prova-scan').value;
+            const aluno = document.getElementById('sel-aluno-scan').value;
+            const turmaId = document.getElementById('sel-turma-scan').value;
+            const respostas = document.getElementById('input-respostas-aluno').value.toUpperCase().trim();
+            
+            if (!prova || !aluno || !turmaId) return showToast('warning', 'Atenção', 'Selecione a prova, turma e aluno.');
+            if (!respostas) return showToast('warning', 'Atenção', 'Digite as respostas do aluno.');
+            
+            const gab = allGabaritos.find(g => g.nome === prova);
+            if (!gab) return showToast('error', 'Erro', 'Gabarito não encontrado para esta prova.');
+            
+            if (respostas.length !== gab.gab.length) {
+                return showToast('warning', 'Atenção', `O gabarito tem ${gab.gab.length} questões, mas você digitou ${respostas.length} respostas.`);
+            }
+            
+            const resultado = compararGabarito(gab.gab, respostas);
+            
+            // Mostrar resultado detalhado
+            const resDiv = document.getElementById('resultado-correcao');
+            const detDiv = document.getElementById('resultado-detalhes');
+            resDiv.style.display = 'block';
+            
+            const notaNum = parseFloat(resultado.nota);
+            const corNota = notaNum >= 7 ? 'var(--success)' : notaNum >= 5 ? 'var(--warning)' : 'var(--danger)';
+            
+            detDiv.innerHTML = `
+                <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px; flex-wrap:wrap;">
+                    <div style="font-size:2.2rem; font-weight:800; color:${corNota};">${resultado.nota}</div>
+                    <div>
+                        <div style="font-weight:600; color:var(--text-bright);">${resultado.acertos} de ${resultado.total} acertos</div>
+                        <div style="color:var(--text-muted); font-size:0.85rem;">${((resultado.acertos/resultado.total)*100).toFixed(0)}% de aproveitamento</div>
+                    </div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                    ${resultado.detalhes.map(d => `
+                        <div style="width:38px; height:38px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.78rem;
+                            background:${d.acertou ? 'rgba(76,175,80,0.15)' : 'rgba(239,68,68,0.15)'};
+                            color:${d.acertou ? 'var(--success)' : 'var(--danger)'};
+                            border:1px solid ${d.acertou ? 'rgba(76,175,80,0.3)' : 'rgba(239,68,68,0.3)'};"
+                            title="Q${d.questao}: ${d.respondida} ${d.acertou ? '\u2713' : '\u2717 (${d.correta})'}">
+                            ${d.questao}
+                        </div>
+                    `).join('')}
+                </div>
+                <p style="color:var(--text-muted); font-size:0.78rem; margin-top:10px;">Verde = acerto | Vermelho = erro (passe o mouse para ver detalhes)</p>
+            `;
+            
+            await salvarCorrecao(prova, turmaId, aluno, resultado.nota, resultado);
+            document.getElementById('input-respostas-aluno').value = '';
+        }
+
+        // Salvar correção no Firebase
+        async function salvarCorrecao(prova, turmaId, aluno, nota, resultado) {
+            const tDoc = await db.collection("turmas").doc(turmaId).get();
+            const turmaNome = tDoc.data().nome;
+            
+            const correcaoData = {
+                professor: userLogado.uid,
+                aluno,
+                prova,
+                turma: turmaNome,
+                nota,
+                data: new Date()
+            };
+            if (resultado) {
+                correcaoData.acertos = resultado.acertos;
+                correcaoData.totalQuestoes = resultado.total;
+            }
+            
+            await db.collection("correcoes").add(correcaoData);
+            showToast('success', 'Correção Registrada!', `${aluno} obteve nota ${nota} na prova "${prova}".`);
+            renderizarTudo();
+        }
+
+        // Registro direto de nota (sem gabarito)
+        async function registrarNotaDireta() {
+            const aluno = document.getElementById('sel-aluno-scan').value;
+            const prova = document.getElementById('sel-prova-scan').value;
+            const turmaId = document.getElementById('sel-turma-scan').value;
+            const notaInput = document.getElementById('input-nota-manual').value;
+            
+            if (!aluno || !prova || !turmaId) return showToast('warning', 'Atenção', 'Selecione a prova, turma e aluno.');
+            if (!notaInput && notaInput !== '0') return showToast('warning', 'Atenção', 'Informe a nota do aluno.');
+            
+            const nota = parseFloat(notaInput);
+            if (isNaN(nota) || nota < 0 || nota > 10) return showToast('error', 'Erro', 'A nota deve ser um valor entre 0 e 10.');
+            
+            await salvarCorrecao(prova, turmaId, aluno, nota.toFixed(1), null);
+            document.getElementById('input-nota-manual').value = '';
+        }
+
+        // =============================================
+        // DASHBOARD AVANÇADA
+        // =============================================
+        function renderDashboard() {
+            const filtroProva = document.getElementById('dash-filtro-prova').value;
+            const filtroTurma = document.getElementById('dash-filtro-turma').value;
+            const filtroPeriodo = document.getElementById('dash-filtro-periodo').value;
+
+            let dados = [...allCorrecoes];
+
+            // Show/hide dashboard data area vs empty state
+            const dashDataArea = document.getElementById('dash-data-area');
+            const dashEmptyState = document.getElementById('dash-empty-state');
+            if (allCorrecoes.length === 0) {
+                dashDataArea.style.display = 'none';
+                dashEmptyState.style.display = 'block';
+                return;
+            } else {
+                dashDataArea.style.display = 'block';
+                dashEmptyState.style.display = 'none';
+            }
+
+            // Apply filters
+            if (filtroProva) dados = dados.filter(d => d.prova === filtroProva);
+            if (filtroTurma) dados = dados.filter(d => d.turma === filtroTurma);
+            if (filtroPeriodo) {
+                const diasAtras = new Date();
+                diasAtras.setDate(diasAtras.getDate() - parseInt(filtroPeriodo));
+                dados = dados.filter(d => {
+                    if (!d.data) return false;
+                    const dataCorrecao = d.data.toDate ? d.data.toDate() : new Date(d.data);
+                    return dataCorrecao >= diasAtras;
+                });
+            }
+
+            // Distribution chart
+            const notas = dados.map(d => parseFloat(d.nota));
+            const dist = [0, 0, 0, 0, 0];
+            notas.forEach(n => {
+                if (n < 2) dist[0]++;
+                else if (n < 4) dist[1]++;
+                else if (n < 6) dist[2]++;
+                else if (n < 8) dist[3]++;
+                else dist[4]++;
+            });
+
+            if (charts.notas) charts.notas.destroy();
+            charts.notas = new Chart(document.getElementById('chartNotas').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['0 - 2', '2 - 4', '4 - 6', '6 - 8', '8 - 10'],
+                    datasets: [{
+                        label: 'Quantidade de Alunos',
+                        data: dist,
+                        backgroundColor: ['#ef4444', '#f59e0b', '#eab308', '#22c55e', '#4CAF50'],
+                        borderRadius: 8,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            // Turmas chart
+            const turmasData = {};
+            dados.forEach(d => {
+                turmasData[d.turma] = turmasData[d.turma] || { soma: 0, qtd: 0 };
+                turmasData[d.turma].soma += parseFloat(d.nota);
+                turmasData[d.turma].qtd++;
+            });
+
+            const labelsT = Object.keys(turmasData);
+            const mediasT = labelsT.map(t => (turmasData[t].soma / turmasData[t].qtd).toFixed(1));
+            const coresT = ['#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#00BCD4', '#E91E63', '#8BC34A', '#FF5722'];
+
+            if (charts.turmas) charts.turmas.destroy();
+            charts.turmas = new Chart(document.getElementById('chartTurmas').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: labelsT,
+                    datasets: [{
+                        data: mediasT,
+                        backgroundColor: coresT.slice(0, labelsT.length),
+                        borderWidth: 0,
+                        spacing: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '60%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16, usePointStyle: true } }
+                    }
+                }
+            });
+
+            // Evolution chart
+            const evolucaoData = {};
+            dados.forEach(d => {
+                if (!d.data) return;
+                const date = d.data.toDate ? d.data.toDate() : new Date(d.data);
+                const key = date.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' });
+                evolucaoData[key] = evolucaoData[key] || { soma: 0, qtd: 0 };
+                evolucaoData[key].soma += parseFloat(d.nota);
+                evolucaoData[key].qtd++;
+            });
+
+            const evolLabels = Object.keys(evolucaoData);
+            const evolMedias = evolLabels.map(k => (evolucaoData[k].soma / evolucaoData[k].qtd).toFixed(1));
+
+            if (charts.evolucao) charts.evolucao.destroy();
+            charts.evolucao = new Chart(document.getElementById('chartEvolucao').getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: evolLabels,
+                    datasets: [{
+                        label: 'Média',
+                        data: evolMedias,
+                        borderColor: '#4CAF50',
+                        backgroundColor: 'rgba(76, 175, 80, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#4CAF50',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, max: 10, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            // Provas chart
+            const provasData = {};
+            dados.forEach(d => {
+                provasData[d.prova] = provasData[d.prova] || { soma: 0, qtd: 0 };
+                provasData[d.prova].soma += parseFloat(d.nota);
+                provasData[d.prova].qtd++;
+            });
+
+            const provasLabels = Object.keys(provasData);
+            const provasMedias = provasLabels.map(p => (provasData[p].soma / provasData[p].qtd).toFixed(1));
+
+            if (charts.provas) charts.provas.destroy();
+            charts.provas = new Chart(document.getElementById('chartProvas').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: provasLabels,
+                    datasets: [{
+                        label: 'Média',
+                        data: provasMedias,
+                        backgroundColor: coresT.slice(0, provasLabels.length),
+                        borderRadius: 8,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { beginAtZero: true, max: 10, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                        y: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            // Rankings - Melhores Turmas
+            const rankTurmas = labelsT.map((t, i) => ({ nome: t, media: parseFloat(mediasT[i]), qtd: turmasData[t].qtd }))
+                .sort((a, b) => b.media - a.media);
+            
+            const rankTurmasEl = document.getElementById('ranking-turmas');
+            const emptyRankTurmas = document.getElementById('empty-ranking-turmas');
+            
+            if (rankTurmas.length === 0) {
+                rankTurmasEl.innerHTML = '';
+                emptyRankTurmas.style.display = 'block';
+            } else {
+                emptyRankTurmas.style.display = 'none';
+                rankTurmasEl.innerHTML = rankTurmas.slice(0, 5).map((t, i) => `
+                    <li class="ranking-item">
+                        <div class="ranking-pos ${i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'normal'}">${i + 1}</div>
+                        <div class="ranking-info">
+                            <div class="name">${t.nome}</div>
+                            <div class="detail">${t.qtd} correções realizadas</div>
+                        </div>
+                        <div class="ranking-score">${t.media.toFixed(1)}</div>
+                    </li>
+                `).join('');
+            }
+
+            // Rankings - Melhores Alunos
+            const alunosData = {};
+            dados.forEach(d => {
+                const key = d.aluno;
+                alunosData[key] = alunosData[key] || { soma: 0, qtd: 0, turma: d.turma };
+                alunosData[key].soma += parseFloat(d.nota);
+                alunosData[key].qtd++;
+            });
+
+            const rankAlunos = Object.keys(alunosData)
+                .map(a => ({ nome: a, media: alunosData[a].soma / alunosData[a].qtd, qtd: alunosData[a].qtd, turma: alunosData[a].turma }))
+                .sort((a, b) => b.media - a.media);
+
+            const rankAlunosEl = document.getElementById('ranking-alunos');
+            const emptyRankAlunos = document.getElementById('empty-ranking-alunos');
+
+            if (rankAlunos.length === 0) {
+                rankAlunosEl.innerHTML = '';
+                emptyRankAlunos.style.display = 'block';
+            } else {
+                emptyRankAlunos.style.display = 'none';
+                rankAlunosEl.innerHTML = rankAlunos.slice(0, 5).map((a, i) => `
+                    <li class="ranking-item">
+                        <div class="ranking-pos ${i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'normal'}">${i + 1}</div>
+                        <div class="ranking-info">
+                            <div class="name">${a.nome}</div>
+                            <div class="detail">${a.turma} &mdash; ${a.qtd} provas</div>
+                        </div>
+                        <div class="ranking-score">${a.media.toFixed(1)}</div>
+                    </li>
+                `).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        // =============================================
+        // ANÁLISE DE DESEMPENHO
+        // =============================================
+        async function renderAnalise() {
+            const filtroProva = document.getElementById('filtro-prova').value;
+            const filtroTurma = document.getElementById('filtro-turma-analise').value;
+
+            let dados = [...allCorrecoes];
+            if (filtroProva) dados = dados.filter(d => d.prova === filtroProva);
+            if (filtroTurma) dados = dados.filter(d => d.turma === filtroTurma);
+
+            // Sort by date desc
+            dados.sort((a, b) => {
+                const da = a.data ? (a.data.toDate ? a.data.toDate() : new Date(a.data)) : new Date(0);
+                const db2 = b.data ? (b.data.toDate ? b.data.toDate() : new Date(b.data)) : new Date(0);
+                return db2 - da;
+            });
+
+            const corpo = document.getElementById('corpo-planilha');
+            const emptyAnalise = document.getElementById('empty-analise');
+            const chartsArea = document.getElementById('analise-charts-area');
+            corpo.innerHTML = "";
+
+            if (dados.length === 0) {
+                emptyAnalise.style.display = 'block';
+                if (chartsArea) chartsArea.style.display = 'none';
+            } else {
+                emptyAnalise.style.display = 'none';
+                if (chartsArea) chartsArea.style.display = 'block';
+                dados.forEach(d => {
+                    const nota = parseFloat(d.nota);
+                    const badgeClass = nota >= 7 ? 'badge-success' : nota >= 5 ? 'badge-warning' : 'badge-danger';
+                    const dataStr = d.data ? (d.data.toDate ? d.data.toDate().toLocaleDateString('pt-BR') : new Date(d.data).toLocaleDateString('pt-BR')) : '-';
+                    corpo.innerHTML += `
+                        <tr>
+                            <td><strong>${d.aluno}</strong></td>
+                            <td>${d.turma}</td>
+                            <td>${d.prova}</td>
+                            <td><span class="badge ${badgeClass}">${d.nota}</span></td>
+                            <td>${dataStr}</td>
+                            <td>
+                                <button class="btn-tech btn-danger btn-icon" onclick="excluirNota('${d.id}')" title="Excluir nota">
+                                    <i data-lucide="trash-2" size="14"></i>
+                                </button>
+                            </td>
+                        </tr>`;
+                });
+            }
+
+            // Charts for analysis page
+            const notas = dados.map(d => parseFloat(d.nota));
+            const dist = [0, 0, 0, 0, 0];
+            notas.forEach(n => {
+                if (n < 2) dist[0]++;
+                else if (n < 4) dist[1]++;
+                else if (n < 6) dist[2]++;
+                else if (n < 8) dist[3]++;
+                else dist[4]++;
+            });
+
+            if (charts.notasAnalise) charts.notasAnalise.destroy();
+            charts.notasAnalise = new Chart(document.getElementById('chartNotasAnalise').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['0 - 2', '2 - 4', '4 - 6', '6 - 8', '8 - 10'],
+                    datasets: [{
+                        label: 'Alunos',
+                        data: dist,
+                        backgroundColor: ['#ef4444', '#f59e0b', '#eab308', '#22c55e', '#4CAF50'],
+                        borderRadius: 8,
+                        borderSkipped: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            // Turmas analysis
+            const turmasData = {};
+            dados.forEach(d => {
+                turmasData[d.turma] = turmasData[d.turma] || { soma: 0, qtd: 0 };
+                turmasData[d.turma].soma += parseFloat(d.nota);
+                turmasData[d.turma].qtd++;
+            });
+            const labelsT = Object.keys(turmasData);
+            const mediasT = labelsT.map(t => (turmasData[t].soma / turmasData[t].qtd).toFixed(1));
+            const coresT = ['#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#00BCD4', '#E91E63', '#8BC34A', '#FF5722'];
+
+            if (charts.turmasAnalise) charts.turmasAnalise.destroy();
+            charts.turmasAnalise = new Chart(document.getElementById('chartTurmasAnalise').getContext('2d'), {
+                type: 'polarArea',
+                data: {
+                    labels: labelsT,
+                    datasets: [{
+                        data: mediasT,
+                        backgroundColor: coresT.slice(0, labelsT.length).map(c => c + '80')
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 12, usePointStyle: true } } },
+                    scales: { r: { grid: { color: '#1e293b' }, ticks: { display: false } } }
+                }
+            });
+
+            // Provas analysis
+            const provasData = {};
+            dados.forEach(d => {
+                provasData[d.prova] = provasData[d.prova] || { soma: 0, qtd: 0 };
+                provasData[d.prova].soma += parseFloat(d.nota);
+                provasData[d.prova].qtd++;
+            });
+            const provasLabels = Object.keys(provasData);
+            const provasMedias = provasLabels.map(p => (provasData[p].soma / provasData[p].qtd).toFixed(1));
+
+            if (charts.provasAnalise) charts.provasAnalise.destroy();
+            charts.provasAnalise = new Chart(document.getElementById('chartProvasAnalise').getContext('2d'), {
+                type: 'radar',
+                data: {
+                    labels: provasLabels,
+                    datasets: [{
+                        label: 'Média',
+                        data: provasMedias,
+                        backgroundColor: 'rgba(76, 175, 80, 0.2)',
+                        borderColor: '#4CAF50',
+                        pointBackgroundColor: '#4CAF50',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 10,
+                            grid: { color: '#1e293b' },
+                            angleLines: { color: '#1e293b' },
+                            pointLabels: { color: '#94a3b8' },
+                            ticks: { display: false }
+                        }
+                    }
+                }
+            });
+
+            lucide.createIcons();
+        }
+
+        async function excluirNota(id) {
+            if (!confirm("Excluir esta nota?")) return;
+            await db.collection("correcoes").doc(id).delete();
+            showToast('success', 'Nota Excluída');
+            // Refresh allCorrecoes
+            const cSnap = await db.collection("correcoes").where("professor", "==", userLogado.uid).get();
+            allCorrecoes = [];
+            cSnap.forEach(doc => allCorrecoes.push({ id: doc.id, ...doc.data() }));
+            renderAnalise();
+            renderDashboard();
+            // Update stats
+            let soma = 0;
+            allCorrecoes.forEach(d => soma += parseFloat(d.nota));
+            document.getElementById('st-correcoes').innerText = allCorrecoes.length;
+            document.getElementById('st-media').innerText = allCorrecoes.length > 0 ? (soma / allCorrecoes.length).toFixed(1) : "0.0";
+        }
+
+        async function limparNotasFiltro() {
+            const filtro = document.getElementById('filtro-prova').value;
+            if (!filtro) return showToast('warning', 'Atenção', 'Selecione uma prova para limpar as notas.');
+            if (!confirm(`Deseja limpar todas as notas da prova "${filtro}"? Esta ação não pode ser desfeita.`)) return;
+            
+            const snap = await db.collection("correcoes").where("professor", "==", userLogado.uid).where("prova", "==", filtro).get();
+            const batch = db.batch();
+            snap.forEach(doc => batch.delete(doc.ref));
+            await batch.commit();
+            showToast('success', 'Notas Limpas', `Todas as notas da prova "${filtro}" foram removidas.`);
+            renderizarTudo();
+            setTimeout(() => renderAnalise(), 500);
+        }
+
+        // =============================================
+        // ADMIN PANEL
+        // =============================================
+        function switchAdminTab(tab, btn) {
+            document.querySelectorAll('#admin-tabs .tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('admin-tab-pendentes').style.display = tab === 'pendentes' ? 'block' : 'none';
+            document.getElementById('admin-tab-aprovados').style.display = tab === 'aprovados' ? 'block' : 'none';
+            document.getElementById('admin-tab-rejeitados').style.display = tab === 'rejeitados' ? 'block' : 'none';
+        }
+
+        async function carregarPendentes() {
+            try {
+                const snap = await db.collection("usuarios").where("status", "==", "pendente").get();
+                const badge = document.getElementById('badge-pendentes');
+                if (snap.size > 0) {
+                    badge.style.display = 'inline';
+                    badge.innerText = snap.size;
+                } else {
+                    badge.style.display = 'none';
+                }
+            } catch (e) { console.log('Erro ao carregar pendentes:', e); }
+        }
+
+        async function carregarAdmin() {
+            if (!userLogado.email || userLogado.email.toLowerCase() !== ADMIN_EMAIL) return;
+
+            // Pendentes
+            try {
+                const pendSnap = await db.collection("usuarios").where("status", "==", "pendente").get();
+                const listaPend = document.getElementById('lista-pendentes');
+                if (pendSnap.empty) {
+                    listaPend.innerHTML = '<div class="empty-state"><i data-lucide="inbox" size="48"></i><h3>Nenhum cadastro pendente</h3><p>Todos os cadastros foram processados.</p></div>';
+                } else {
+                    listaPend.innerHTML = '';
+                    pendSnap.forEach(doc => {
+                        const d = doc.data();
+                        const dataStr = d.criadoEm ? (d.criadoEm.toDate ? d.criadoEm.toDate().toLocaleDateString('pt-BR') : '') : '';
+                        listaPend.innerHTML += `
+                            <div class="list-item">
+                                <div class="list-item-info">
+                                    <div class="title">${d.nome || 'Sem nome'}</div>
+                                    <div class="subtitle">${d.email} ${dataStr ? '&mdash; Cadastro em ' + dataStr : ''}</div>
+                                </div>
+                                <div class="list-item-actions">
+                                    <button class="btn-tech btn-brand btn-sm" onclick="aprovarUsuario('${doc.id}')">
+                                        <i data-lucide="check" size="16"></i> Aprovar
+                                    </button>
+                                    <button class="btn-tech btn-danger btn-sm" onclick="rejeitarUsuario('${doc.id}')">
+                                        <i data-lucide="x" size="16"></i> Rejeitar
+                                    </button>
+                                </div>
+                            </div>`;
+                    });
+                }
+                document.getElementById('badge-pendentes').innerText = pendSnap.size;
+                document.getElementById('badge-pendentes').style.display = pendSnap.size > 0 ? 'inline' : 'none';
+            } catch (e) { console.log('Erro pendentes:', e); }
+
+            // Aprovados
+            try {
+                const apSnap = await db.collection("usuarios").where("status", "==", "aprovado").get();
+                const listaAp = document.getElementById('lista-aprovados');
+                if (apSnap.empty) {
+                    listaAp.innerHTML = '<div class="empty-state"><i data-lucide="users" size="48"></i><h3>Nenhum professor aprovado</h3></div>';
+                } else {
+                    listaAp.innerHTML = '';
+                    apSnap.forEach(doc => {
+                        const d = doc.data();
+                        listaAp.innerHTML += `
+                            <div class="list-item">
+                                <div class="list-item-info">
+                                    <div class="title">${d.nome || 'Sem nome'}</div>
+                                    <div class="subtitle">${d.email}</div>
+                                </div>
+                                <div class="list-item-actions">
+                                    <span class="badge badge-success">Ativo</span>
+                                    <button class="btn-tech btn-danger btn-sm" onclick="bloquearUsuario('${doc.id}')">
+                                        <i data-lucide="ban" size="16"></i> Bloquear
+                                    </button>
+                                </div>
+                            </div>`;
+                    });
+                }
+            } catch (e) { console.log('Erro aprovados:', e); }
+
+            // Rejeitados
+            try {
+                const rejSnap = await db.collection("usuarios").where("status", "==", "rejeitado").get();
+                const listaRej = document.getElementById('lista-rejeitados');
+                if (rejSnap.empty) {
+                    listaRej.innerHTML = '<div class="empty-state"><i data-lucide="user-x" size="48"></i><h3>Nenhum usu\u00e1rio bloqueado</h3></div>';
+                } else {
+                    listaRej.innerHTML = '';
+                    rejSnap.forEach(doc => {
+                        const d = doc.data();
+                        listaRej.innerHTML += `
+                            <div class="list-item">
+                                <div class="list-item-info">
+                                    <div class="title">${d.nome || 'Sem nome'}</div>
+                                    <div class="subtitle">${d.email}</div>
+                                </div>
+                                <div class="list-item-actions">
+                                    <span class="badge badge-danger">Bloqueado</span>
+                                    <button class="btn-tech btn-brand btn-sm" onclick="aprovarUsuario('${doc.id}')">
+                                        <i data-lucide="check" size="16"></i> Reativar
+                                    </button>
+                                </div>
+                            </div>`;
+                    });
+                }
+            } catch (e) { console.log('Erro rejeitados:', e); }
+
+            lucide.createIcons();
+        }
+
+        async function aprovarUsuario(uid) {
+            await db.collection("usuarios").doc(uid).update({ status: 'aprovado' });
+            showToast('success', 'Usuário Aprovado', 'O professor agora pode acessar o sistema.');
+            carregarAdmin();
+        }
+
+        async function rejeitarUsuario(uid) {
+            if (!confirm('Deseja rejeitar este cadastro?')) return;
+            await db.collection("usuarios").doc(uid).update({ status: 'rejeitado' });
+            showToast('info', 'Cadastro Rejeitado', 'O acesso do usuário foi bloqueado.');
+            carregarAdmin();
+        }
+
+        async function bloquearUsuario(uid) {
+            if (!confirm('Deseja bloquear o acesso deste professor?')) return;
+            await db.collection("usuarios").doc(uid).update({ status: 'rejeitado' });
+            showToast('info', 'Acesso Bloqueado', 'O professor não poderá mais acessar o sistema.');
+            carregarAdmin();
+        }
+
+        // =============================================
+        // LOGOUT & AUTH STATE
+        // =============================================
+        function logout() {
+            auth.signOut().then(() => location.reload());
+        }
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                db.collection("usuarios").doc(user.uid).get().then(doc => {
+                    if (doc.exists) {
+                        const userData = doc.data();
+                        // Check access for non-admin
+                        const isAdm = userData.email && userData.email.toLowerCase() === ADMIN_EMAIL;
+                        if (!isAdm && userData.status !== 'aprovado' && userData.status !== undefined) {
+                            auth.signOut();
+                            return;
+                        }
+                        userLogado = { uid: user.uid, ...userData };
+                        abrirSistema();
+                    }
+                });
+            }
+        });
+
+        // Handle Enter key on login
+        document.getElementById('pass_input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') processarAuth();
+        });
+        document.getElementById('user_input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') processarAuth();
+        });
+        document.getElementById('reset-email').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') enviarResetSenha();
+        });
+    </script>
+
+    <!-- =============================================
+         SCANNER OMR - BUSCA MULTI-NÍVEL (GRADE 10 QUESTÕES)
+         Detecção Flexível com Varredura de Contraste
+         ============================================= -->
+    <script>
+        let omrPronto = false;
+        
+        function onOpenCvReady() { 
+            omrPronto = true; 
+            console.log("✅ OpenCV.js Carregado com Sucesso!");
+            if (document.getElementById('omr-status-text')) {
+                document.getElementById('omr-status-text').innerHTML = '✅ OpenCV.js Carregado e Pronto!';
+                document.getElementById('omr-status').style.background = 'rgba(76, 175, 80, 0.2)';
+                document.getElementById('omr-status').style.color = 'var(--success)';
+            }
+        }
+        
+        function onOpenCvError() { 
+            omrPronto = false; 
+            console.error("❌ Erro ao carregar OpenCV.js");
+            if (document.getElementById('omr-status-text')) {
+                document.getElementById('omr-status-text').innerHTML = '❌ Erro ao carregar OpenCV.js. Tente recarregar a página.';
+                document.getElementById('omr-status').style.background = 'rgba(239, 68, 68, 0.2)';
+                document.getElementById('omr-status').style.color = 'var(--danger)';
+            }
+        }
+
+        function preencherCamposManuais(respostas, prova, turmaId, aluno, gab) {
+            if (!respostas || respostas.length === 0) {
+                showToast('warning', 'Scanner OMR', 'Nenhuma marcação detectada. Verifique a iluminação e se usou caneta azul/preta.');
+                return;
+            }
+
+            let letrasDetectadas = respostas.substring(0, gab.gab.length);
+            document.getElementById('input-respostas-aluno').value = letrasDetectadas;
+            showToast('success', 'Scanner OMR', `${letrasDetectadas.replace(/-/g, '').length} questões lidas com sucesso!`);
+
+            const resultado = compararGabarito(gab.gab, letrasDetectadas);
+            salvarCorrecao(prova, turmaId, aluno, resultado.nota, resultado);
+
+            const resDiv = document.getElementById('resultado-correcao');
+            resDiv.style.display = 'block';
+            document.getElementById('resultado-detalhes').innerHTML = `
+                <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
+                    <div style="font-size:2.2rem; font-weight:800; color:${parseFloat(resultado.nota) >= 7 ? 'var(--success)' : 'var(--danger)'};">${resultado.nota}</div>
+                    <div><div style="font-weight:600;">${resultado.acertos} de ${resultado.total} acertos</div></div>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                    ${resultado.detalhes.map(d => `
+                        <div style="width:38px; height:38px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.78rem;
+                            background:${d.acertou ? 'rgba(76,175,80,0.15)' : 'rgba(239,68,68,0.15)'};
+                            color:${d.acertou ? 'var(--success)' : 'var(--danger)'};
+                            border:1px solid ${d.acertou ? 'rgba(76,175,80,0.3)' : 'rgba(239,68,68,0.3)'};">
+                            ${d.questao}
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        async function processarGabarito(canvas, prova, turmaId, aluno, gab) {
+            console.log("🔍 [OMR] Iniciando processamento com busca multi-nível...");
+            
+            if (!omrPronto) {
+                alert("❌ OpenCV.js não carregou ainda. Aguarde alguns segundos e tente novamente.");
+                return;
+            }
+            
+            console.log("📷 [OMR] Canvas recebido:", canvas.width, "x", canvas.height);
+            
+            let src = cv.imread(canvas);
+            console.log("✅ [OMR] Imagem lida do canvas");
+            
+            // Converter para escala de cinza para detectar a grade
+            let gray = new cv.Mat();
+            cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+            
+            // Converter para HSV para filtrar caneta azul
+            let hsv = new cv.Mat();
+            cv.cvtColor(src, hsv, cv.COLOR_RGBA2RGB);
+            cv.cvtColor(hsv, hsv, cv.COLOR_RGB2HSV);
+            
+            // Criar máscara apenas para azul (caneta azul)
+            let lowerBlue = cv.matFromArray(1, 1, cv.CV_8U, [90, 40, 40]);
+            let upperBlue = cv.matFromArray(1, 1, cv.CV_8U, [135, 255, 255]);
+            let maskBlue = new cv.Mat();
+            cv.inRange(hsv, lowerBlue, upperBlue, maskBlue);
+            console.log("✅ [OMR] Máscara de azul criada");
+            
+            // BUSCA MULTI-NÍVEL: Tentar vários thresholds
+            let gridCnt = null;
+            let maxArea = 0;
+            let thresholds = [100, 120, 140, 150, 160, 180, 200];
+            
+            console.log("🔄 [OMR] Iniciando varredura de " + thresholds.length + " níveis de contraste...");
+            
+            for (let threshIdx = 0; threshIdx < thresholds.length && !gridCnt; threshIdx++) {
+                let thresh_val = thresholds[threshIdx];
+                console.log(`  Tentativa ${threshIdx + 1}: threshold = ${thresh_val}`);
+                
+                let thresh = new cv.Mat();
+                cv.threshold(gray, thresh, thresh_val, 255, cv.THRESH_BINARY_INV);
+                
+                let contours = new cv.MatVector();
+                let hierarchy = new cv.Mat();
+                cv.findContours(thresh, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+                
+                console.log(`    Contornos encontrados: ${contours.size()}`);
+                
+                // Procurar pela tabela (maior contorno retangular)
+                for (let i = 0; i < contours.size(); ++i) {
+                    let cnt = contours.get(i);
+                    let area = cv.contourArea(cnt);
+                    
+                    // Procurar por retângulos com área significativa
+                    if (area > maxArea && area > 2000) {
+                        let peri = cv.arcLength(cnt, true);
+                        let approx = new cv.Mat();
+                        cv.approxPolyDP(cnt, approx, 0.02 * peri, true);
+                        
+                        // Aceitar retângulos (4 vértices) ou aproximações próximas
+                        if (approx.rows >= 4 && approx.rows <= 6) {
+                            gridCnt = approx;
+                            maxArea = area;
+                            console.log(`    ✅ Tabela encontrada! Área: ${area}`);
+                        }
+                    }
+                }
+                
+                thresh.delete();
+                contours.delete();
+                hierarchy.delete();
+            }
+            
+            console.log("📈 [OMR] Maior área encontrada:", maxArea);
+            
+            let respostasDetectadas = "";
+            
+            if (gridCnt) {
+                console.log("✅ [OMR] Tabela detectada! Iniciando leitura...");
+                
+                // Extrair os 4 pontos da tabela
+                let pts = [];
+                for (let i = 0; i < Math.min(4, gridCnt.rows); i++) {
+                    pts.push({ 
+                        x: gridCnt.data32S[i * 2], 
+                        y: gridCnt.data32S[i * 2 + 1] 
+                    });
+                }
+                
+                if (pts.length < 4) {
+                    console.error("❌ Não conseguiu extrair 4 pontos da tabela");
+                } else {
+                
+                // Ordenar pontos: TL, TR, BR, BL
+                pts.sort((a, b) => a.y - b.y);
+                let top = pts.slice(0, 2).sort((a, b) => a.x - b.x);
+                let bottom = pts.slice(2, 4).sort((a, b) => a.x - b.x);
+                
+                let rect = [
+                    top[0].x, top[0].y,           // TL
+                    top[1].x, top[1].y,           // TR
+                    bottom[1].x, bottom[1].y,     // BR
+                    bottom[0].x, bottom[0].y      // BL
+                ];
+                
+                console.log("🔄 [OMR] Aplicando transformação de perspectiva...");
+                
+                // Aplicar transformação de perspectiva
+                let srcPts = cv.matFromArray(4, 1, cv.CV_32FC2, rect);
+                let dstPts = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, 1000, 0, 1000, 400, 0, 400]);
+                let M = cv.getPerspectiveTransform(srcPts, dstPts);
+                
+                let warped = new cv.Mat();
+                cv.warpPerspective(maskBlue, warped, M, new cv.Size(1000, 400));
+                console.log("✅ [OMR] Perspectiva corrigida");
+                
+                // Mostrar preview de debug
+                let debugCanvas = document.getElementById('debug-canvas');
+                if (debugCanvas) {
+                    debugCanvas.style.display = 'block';
+                    let debugCtx = debugCanvas.getContext('2d');
+                    let resized = new cv.Mat();
+                    cv.resize(warped, resized, new cv.Size(100, 80));
+                    cv.imshow(debugCanvas, resized);
+                    resized.delete();
+                }
+                
+                // Dividir em 10 colunas e 5 linhas (1 header + 4 respostas)
+                let colW = 1000 / 10;
+                let rowH = 400 / 5;
+                let letras = ['A', 'B', 'C', 'D'];
+                
+                console.log("📖 [OMR] Lendo respostas...");
+                
+                // Ler cada questão
+                for (let c = 0; c < 10; c++) {
+                    let bestDensity = 0;
+                    let bestLetter = "-";
+                    
+                    // Verificar as 4 linhas de respostas (ignorar linha 0 que é o cabeçalho)
+                    for (let r = 1; r < 5; r++) {
+                        let x1 = Math.round(c * colW + 5);
+                        let y1 = Math.round(r * rowH + 5);
+                        let w = Math.round(colW - 10);
+                        let h = Math.round(rowH - 10);
+                        
+                        let cellRect = new cv.Rect(x1, y1, w, h);
+                        let roi = warped.roi(cellRect);
+                        
+                        // Calcular densidade de pixels azuis na célula
+                        let pixelCount = cv.countNonZero(roi);
+                        let density = pixelCount / (w * h);
+                        
+                        if (density > bestDensity) {
+                            bestDensity = density;
+                            bestLetter = letras[r - 1];
+                        }
+                        
+                        roi.delete();
+                    }
+                    
+                    // Se a densidade for maior que 15%, considerar como marcada
+                    let resposta = (bestDensity > 0.15) ? bestLetter : "-";
+                    respostasDetectadas += resposta;
+                    console.log(`Q${c+1}: ${resposta} (densidade: ${(bestDensity*100).toFixed(1)}%)`);
+                }
+                
+                console.log("✅ [OMR] Leitura completa:", respostasDetectadas);
+                
+                warped.delete();
+                srcPts.delete();
+                dstPts.delete();
+                M.delete();
+                }
+            } else {
+                console.error("❌ [OMR] Tabela NÃO foi detectada em nenhum dos " + thresholds.length + " níveis testados.");
+                console.error("  Possíveis causas:");
+                console.error("  - Iluminação muito fraca ou muito forte");
+                console.error("  - Papel com cores muito claras ou muito escuras");
+                console.error("  - Câmera fora de foco");
+                console.error("  - Gabarito cortado ou fora do enquadramento");
+            }
+            
+            preencherCamposManuais(respostasDetectadas, prova, turmaId, aluno, gab);
+            
+            // Cleanup
+            src.delete();
+            hsv.delete();
+            maskBlue.delete();
+            gray.delete();
+            thresh.delete();
+            contours.delete();
+            hierarchy.delete();
+            lowerBlue.delete();
+            upperBlue.delete();
+        }
+    </script>
+</body>
+</html>
